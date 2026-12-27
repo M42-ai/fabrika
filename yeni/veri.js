@@ -49,17 +49,29 @@ const V = (() => {
 
   // ---- Supabase ----
   let sb = null;
-  const sbYap = () => { if (!sb) sb = supabase.createClient(BAGLANTI.url, BAGLANTI.anahtar); return sb; };
+  const sbYap = () => { if (!sb) sb = supabase.createClient(BAGLANTI.url, BAGLANTI.anahtar, { global: { fetch: sureli } }); return sb; };
+  const sureli = (u, o = {}) => { const c = new AbortController(), z = setTimeout(() => c.abort(), 10000); return fetch(u, { ...o, signal: c.signal }).finally(() => clearTimeout(z)); }; // donan bağlantı paneli kilitlemesin
   const cevir = e => { if (/^P:/.test(e.message)) hata(e.message.slice(2)); hata(navigator.onLine === false ? 'İnternet yok. Kaydedilmedi.' : 'Kaydedilemedi. İnterneti kontrol edip tekrar dene.'); };
   const cagir = async (ad, par) => { const { data, error } = await sbYap().rpc(ad, par); if (error) cevir(error); return data; };
+  let sonNo = null, supheli = null; // sonNo: değişiklik geçmişinde en son görülen satır
   async function sbYukle() {
+    const son = await sbYap().from('panel_gecmis').select('no').order('no', { ascending: false }).range(0, 0); if (son.error) cevir(son.error);
     const yeni = {}; C.TABLOLAR.forEach(t => { yeni[t] = {}; });
     for (let i = 0; ; i += 1000) { // sunucu bir seferde en çok 1000 satır verir
       const { data, error } = await sbYap().from('panel_kayit').select('tablo,id,veri').order('tablo').order('id').range(i, i + 999); if (error) cevir(error);
       data.forEach(r => { if (yeni[r.tablo]) yeni[r.tablo][r.id] = { ...r.veri, id: r.id }; }); if (data.length < 1000) break;
     }
-    Object.assign(S, yeni);
+    Object.assign(S, yeni); sonNo = son.data.length ? son.data[0].no : 0;
   }
+  // Sadece son bakıştan beri değişenler. Yan yana biten yazmalar atlanmasın diye 20 satır geriden okunur.
+  async function sbFark() {
+    if (sonNo == null) return sbYukle(); if (navigator.onLine === false) hata('İnternet yok.');
+    const { data, error } = await sbYap().from('panel_gecmis').select('no,tablo,id,yeni').gt('no', sonNo - 20).order('no').range(0, 999); if (error) cevir(error);
+    if (data.length >= 1000) return sbYukle();
+    data.forEach(r => { if (S[r.tablo]) { if (r.yeni) S[r.tablo][r.id] = { ...r.yeni, id: r.id }; else delete S[r.tablo][r.id]; } sonNo = Math.max(sonNo, r.no); });
+  }
+  const duzle = x => (Array.isArray(x) ? x.map(duzle) : x && typeof x === 'object' ? Object.fromEntries(Object.keys(x).filter(k => x[k] !== undefined).sort().map(k => [k, duzle(x[k])])) : x), esit = (a, b) => JSON.stringify(duzle(a)) === JSON.stringify(duzle(b));
+  const yazildi = l => l.every(([t, k, sil]) => (sil ? !S[t][k.id] : S[t][k.id] && esit(S[t][k.id], k))), ozet = l => JSON.stringify(l.map(([t, k, sil]) => [t, !!sil, duzle({ ...k, id: 0, sira: 0, saat: 0 })]));
   return {
     S, bugun, saat, yeniId, deneme,
     // Döner yapıldı / yapılmadı: sipariş ve döner birlikte değişir
@@ -71,11 +83,16 @@ const V = (() => {
     },
     // islemler: [[tablo, kayıt, silinsin mi]] hepsi birlikte yazılır ya da hiçbiri
     async yaz(islemler) {
-      if (!deneme()) try { await cagir('panel_yaz', { p_islemler: islemler.map(([tablo, k, sil]) => ({ tablo, id: k.id, veri: k, eski: S[tablo][k.id] || null, sil: !!sil })) }); }
-        catch (e) { if (/az önce/.test(e.message)) await sbYukle(); throw e; }
+      if (!deneme()) {
+        // Az önce sonucu belli olmayan kaydın aynısıysa ve o yazılmışsa ikinci kez yazma
+        if (supheli && supheli.ozet === ozet(islemler) && Date.now() - supheli.an < 6e5) { await sbFark(); if (yazildi(supheli.l)) { supheli = null; return; } }
+        try { await cagir('panel_yaz', { p_islemler: islemler.map(([tablo, k, sil]) => ({ tablo, id: k.id, veri: k, eski: S[tablo][k.id] || null, sil: !!sil })) }); supheli = null; }
+        catch (e) { supheli = { l: islemler, ozet: ozet(islemler), an: Date.now() }; try { await Promise.race([sbFark(), new Promise((_, r) => setTimeout(r, 6000))]); } catch (_) { throw e; } if (yazildi(islemler)) { supheli = null; return; } throw e; }
+      }
       islemler.forEach(([t, k, sil]) => { if (sil) delete S[t][k.id]; else S[t][k.id] = k; }); if (deneme()) sakla();
     },
     async yukle(rol) { if (deneme()) { if (!Object.keys(S.ayar).length) dYukle(); } else if (rol === 'sahip') await sbYukle(); },
+    async tazele(rol) { if (!deneme() && rol === 'sahip') await sbFark(); },
     async cagir(ad, ...p) { if (deneme()) { const c = D[ad](...p); sakla(); return c; } const [f, a] = RPC[ad]; return cagir(f, Object.fromEntries(a.map((x, i) => [x, p[i]]))); },
     bastan() { ornek(); sakla(); },
     async oturum() { const { data } = await sbYap().auth.getSession(); return data.session ? cagir('panel_rolum', {}) : null; },
