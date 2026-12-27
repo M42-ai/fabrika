@@ -143,8 +143,9 @@ const E = {
     return sayfa('s', 'Sipariş', l.length ? h`<div class="toplam">${y.length} yapıldı, ${n.length} kaldı</div><p class="alt"><em class="cubuk"><i style="width:${y.length / l.length * 100}%"></i></em></p>${n.length > 0 && h`<h2>Yapılmayanlar</h2>${n.map(sipDurum)}`}${y.length > 0 && h`<h2>Yapılanlar</h2>${y.map(sipDurum)}`}` : h`<div class="toplam">Sipariş yok</div>`, '#ana');
   },
   doner() {
-    const b = bugun(), l = C.dolap(S, b), s = C.soktakiler(S, b), a = ayar(), esk = l.filter(d => C.yasRenk(d, b, a)).sort((x, y) => (x.gun < y.gun ? -1 : 1)), ar = C.hepsi(S.doner).filter(d => d.durum === 'arac');
-    return sayfa('d', 'Hazır döner', h`<div class="toplam">${l.length} tane, ${kg(C.r2(C.topla(l, C.donerKg)))}</div><p class="alt">Dolapta${esk.length > 0 && `, ${esk.length} tanesi eski`}</p>${esk.length > 0 && h`<h2>Önce bunlar gitmeli</h2><div class="don tek">${esk.map(d => chip(d, 0, 0, 1))}</div><h2>Yeni dönerler</h2>`}${grupla(l.filter(d => !esk.includes(d)), chip)}
+    const b = bugun(), l = C.dolap(S, b), s = C.soktakiler(S, b), a = ayar(), esk = l.filter(d => C.yasRenk(d, b, a)).sort((x, y) => (x.gun < y.gun ? -1 : 1)), ar = C.hepsi(S.doner).filter(d => d.durum === 'arac'), sd = C.stokDurum(S, b), yeni = l.filter(d => !esk.includes(d));
+    const du = (ad, r) => r.length > 0 && h`<h2>${ad}</h2><p class="alt">Şoktakiler de sayıldı.</p>${r.map(x => h`<div class="sat">${kodu(x.kod)}<div><strong>${x.adet ? x.adet + ' döner var' : 'Hiç kalmadı'}</strong>${x.adet > 0 && h`<small>${x.yeter < 1 ? 'bir gün yetmez' : `yaklaşık ${x.yeter > 60 ? '60 günden çok' : x.yeter + ' gün'} yeter`}</small>`}</div>${x.adet > 0 && h`<b>${kg(x.kg)}</b>`}</div>`)}`;
+    return sayfa('d', 'Hazır döner', h`<div class="toplam">${l.length} tane, ${kg(C.r2(C.topla(l, C.donerKg)))}</div><p class="alt">Dolapta${esk.length > 0 && `, ${esk.length} tanesi eski`}</p>${esk.length > 0 && h`<h2>Önce bunlar gitmeli</h2><div class="don tek">${esk.map(d => chip(d, 0, 0, 1))}</div>`}${du('Azalanlar', sd.az)}${du('Fazla olanlar', sd.fazla)}${yeni.length > 0 && h`${(esk.length > 0 || sd.az.length > 0 || sd.fazla.length > 0) && h`<h2>${esk.length ? 'Yeni dönerler' : 'Dolaptakiler'}</h2>`}${grupla(yeni, chip)}`}
     ${s.length > 0 && h`<h2>Şokta, yarın hazır: ${s.length} tane</h2>${grupla(s, chip)}`}${ar.length > 0 && h`<h2>Şoförde: ${ar.length} tane</h2>${grupla(ar, d => h`<a href="#dn-${d.id}"><b>${kg(C.donerKg(d))}</b><span>${d.hedef} için</span></a>`)}`}`, '#ana');
   },
   dn(id) {
@@ -192,7 +193,7 @@ const E = {
   },
   liste() {
     const us = [...new Set(bugunku('siparis').map(s => s.usta || ''))].filter(Boolean).sort(); if (F.lu == null) F.lu = '*'; const l = C.ustaListe(S, G, F.lu), eksik = l.some(s => s.gogus == null);
-    setTimeout(resimYap); return sayfa('s', 'Usta listesi', h`${us.length > 0 && sec('lu', 'Kimin listesi?', [['*', 'Hepsi tek liste'], ...us])}${eksik && h`<div class="dikkat">Bazı dönerlerin oranı girilmemiş.</div>`}${l.length ? h`<div class="btns" style="margin-top:16px">${btn('resimkaydet', [ik('resim'), 'Telefona kaydet'])}${btn('resimpaylas', [ik('gonder'), 'WhatsApp ile gönder'], 'ac')}</div><p class="ipucu">Olmazsa resme uzun bas, kaydet. Müşteri adı ve fiyat yazmaz.</p><div id="resim"></div>` : h`<div class="toplam">Sipariş yok</div>`}`, '#girsiparis');
+    setTimeout(resimYap); return sayfa('s', 'Usta listesi', h`${us.length > 0 && sec('lu', 'Kimin listesi?', [['*', 'Hepsi tek liste'], ...us])}${eksik && h`<div class="dikkat">Bazı dönerlerin oranı girilmemiş.</div>`}${l.length ? h`<div class="btns" style="margin-top:16px">${btn('resimkaydet', [ik('resim'), 'Telefona kaydet'])}${btn('resimpaylas', [ik('gonder'), 'WhatsApp ile gönder'], 'ac')}</div><p class="ipucu">Olmazsa resme uzun bas, kaydet. Müşteri adı ve fiyat yazmaz. Yapılan dönerin üstü çizili çıkar.</p><div id="resim"></div>` : h`<div class="toplam">Sipariş yok</div>`}`, '#girsiparis');
   },
   girtarti() {
     const l = C.dolap(S, bugun()).filter(d => d.kg == null), y = kodlar();
@@ -277,7 +278,7 @@ function resimYap() {
     const yaz = (t, a, y, f, al = 'left') => { x.font = f + ' Onest, Arial, sans-serif'; x.textAlign = al; x.fillText(t, a, y); }, K = [40, 420, 640, 850, 1040];
     yaz(tarihUzun(G), 40, 56, '700 46px'); yaz((F.lu === '*' ? '' : F.lu) + (say > 1 ? `  ${s + 1}/${say}` : ''), 1040, 56, '700 40px', 'right');
     yaz('Kod', K[0], 142, '400 34px'); ['Döner', 'Göğüs', 'But', 'Deri'].forEach((t, i) => yaz(t, K[i + 1], 142, '400 34px', 'right'));
-    p2.forEach((d, i) => { const y = U1 + i * H; if (i % 2 === 0) { x.fillStyle = '#f3e8dc'; x.fillRect(0, y - 8, W, H); } x.fillStyle = '#241712'; yaz(d.kod, K[0], y + 40, '700 54px'); yaz(sayi(d.kg), K[1], y + 40, '700 54px', 'right');['gogus', 'but', 'deri'].forEach((k, j) => yaz(d[k] == null ? '?' : sayi(d[k]), K[j + 2], y + 40, '400 50px', 'right')); });
+    p2.forEach((d, i) => { const y = U1 + i * H, bt = d.durum === 'yapildi'; if (i % 2 === 0) { x.fillStyle = '#f3e8dc'; x.fillRect(0, y - 8, W, H); } x.fillStyle = bt ? '#8d7b70' : '#241712'; yaz(d.kod, K[0], y + 40, '700 54px'); yaz(sayi(d.kg), K[1], y + 40, '700 54px', 'right');['gogus', 'but', 'deri'].forEach((k, j) => yaz(d[k] == null ? '?' : sayi(d[k]), K[j + 2], y + 40, '400 50px', 'right')); if (bt) { x.fillStyle = '#241712'; x.fillRect(K[0] - 10, y + 37, 1010, 6); } });
     resimler.push({ url: c.toDataURL('image/png'), c, ad: `usta-listesi-${G}${F.lu === '*' ? '' : '-' + F.lu.replace(/[^\p{L}\p{N}]+/gu, '-')}${say > 1 ? '-' + (s + 1) : ''}.png` });
   }
   yer.replaceChildren(...resimler.map(r => { const i = new Image(); i.src = r.url; i.className = 'onizle'; i.alt = 'Usta listesi: ' + l.map(d => `${d.kod} ${kg(d.kg)}, göğüs ${kg(d.gogus)}, but ${kg(d.but)}, deri ${kg(d.deri)}`).join('; '); return i; }));

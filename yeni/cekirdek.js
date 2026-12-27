@@ -114,6 +114,20 @@
   // Dolapta duran dönerler (şoför listesine yazılan ama alınmayan da dolaptadır)
   const dolap = (S, bugun) => hepsi(S.doner).filter(d => d.durum === 'liste' || (d.durum === 'stok' && !sokta(d, bugun))).sort(eskiOnce);
   const soktakiler = (S, bugun) => hepsi(S.doner).filter(d => sokta(d, bugun)).sort((a, b) => kodNo(a.kod) - kodNo(b.kod));
+  // Müşterinin döneri kaç gün yeter: eldeki kilo / son 14 günde aldığı günlük kilo. En az 3 döner ve 2 ayrı gün yoksa bir şey denmez.
+  // Az: 2 günden az yeter (yeni dönerin hazır olması 1 gün sürer). Fazla: sarı güne kadar bitmez.
+  function stokDurum(S, bugun) {
+    const a = ayarAt(S, bugun), az = [], fazla = [], t = {}, e = {};
+    hepsi(S.doner).forEach(d => {
+      if (d.durum === 'teslim' && d.teslimGun <= bugun) { const x = t[d.hedef] = t[d.hedef] || { ilk: d.teslimGun, adet: 0, kg: 0, gun: {} }; if (d.teslimGun < x.ilk) x.ilk = d.teslimGun; if (gunFark(d.teslimGun, bugun) < 14) { x.adet++; x.kg += donerKg(d); x.gun[d.teslimGun] = 1; } }
+      if (d.durum === 'stok' || d.durum === 'liste') { const x = e[d.hedef || d.kod] = e[d.hedef || d.kod] || { adet: 0, kg: 0 }; x.adet++; x.kg += donerKg(d); }
+    });
+    hepsi(S.musteri).filter(m => m.aktif !== false && t[m.id]).forEach(m => {
+      const x = t[m.id], sure = Math.min(14, gunFark(x.ilk, bugun) + 1), y = e[m.id] || { adet: 0, kg: 0 }; if (x.adet < 3 || Object.keys(x.gun).length < 2 || sure < 3) return;
+      const yeter = y.kg / (x.kg / sure), o = { kod: m.id, adet: y.adet, kg: r2(y.kg), yeter: Math.floor(yeter + 1e-9) }; if (yeter < 2) az.push(o); else if (yeter > a.sari) fazla.push(o);
+    });
+    const s = (p, q) => p.yeter - q.yeter || kodSira(p.kod, q.kod); return { az: az.sort(s), fazla: fazla.sort((p, q) => s(q, p)) };
+  }
   const kodNo = k => (String(k)[0] === 'B' ? 0 : 1e6) + (parseInt(String(k).slice(1), 10) || 0);
   const kodSira = (a, b) => kodNo(a) - kodNo(b);
   // Teslim edilen dönerin tutarı: ALAN müşterinin teslim günündeki fiyatı × tartılan kilo
@@ -175,5 +189,5 @@
     const ge = hepsi(S.siparis).filter(s => s.gun < bugun && s.durum !== 'yapildi'); if (ge.length) l.push({ id: 'gec', tip: 'gec', siparis: ge });
     return l;
   }
-  return { TABLOLAR, TUR, ET, AYAR, r1, r2, topla, hepsi, isoOf, gunEkle, gunFark, sayiOku, ayarAt, fiyatAt, fiyatYaz, standart, alisFiyat, etMaliyet, partiHesap, hamStok, cigStok, marineHesap, pay, oranTamam, gunSonu, donerKg, sokta, yasRenk, dolap, soktakiler, kodSira, donerTutar, hesap, alacak, soforListe, soforVeri, depocuListe, ustaListe, maliyet, sayimFark, dolapAdet, uyarilar };
+  return { TABLOLAR, TUR, ET, AYAR, r1, r2, topla, hepsi, isoOf, gunEkle, gunFark, sayiOku, ayarAt, fiyatAt, fiyatYaz, standart, alisFiyat, etMaliyet, partiHesap, hamStok, cigStok, marineHesap, pay, oranTamam, gunSonu, donerKg, sokta, yasRenk, stokDurum, dolap, soktakiler, kodSira, donerTutar, hesap, alacak, soforListe, soforVeri, depocuListe, ustaListe, maliyet, sayimFark, dolapAdet, uyarilar };
 });
