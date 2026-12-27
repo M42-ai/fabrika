@@ -136,7 +136,7 @@
   function soforVeri(S, bugun) {
     const v = {}; hepsi(S.doner).filter(d => d.durum === 'teslim' && d.teslimGun === bugun).forEach(d => { const x = v[d.hedef] = v[d.hedef] || { hedef: d.hedef, adet: 0, kg: 0, para: 0 }; x.adet++; x.kg = r2(x.kg + donerKg(d)); });
     hepsi(S.hareket).filter(h => h.tip === 'odeme' && h.kaynak === 'sofor' && h.gun === bugun).forEach(h => { if (v[h.kod]) v[h.kod].para = r2(v[h.kod].para + h.tutar); });
-    return { liste: soforListe(S, bugun), verilen: Object.values(v).sort((a, b) => kodSira(a.hedef, b.hedef)), kodlar: hepsi(S.musteri).filter(m => m.aktif !== false && m.id[0] === 'B').map(m => m.id).sort(kodSira) };
+    return { geriAl: true, liste: soforListe(S, bugun), verilen: Object.values(v).sort((a, b) => kodSira(a.hedef, b.hedef)), kodlar: hepsi(S.musteri).filter(m => m.aktif !== false && m.id[0] === 'B').map(m => m.id).sort(kodSira) };
   }
   // Depocunun gördüğü: sadece kod, kilo, yapıldı mı
   const depocuListe = (S, bugun) => hepsi(S.siparis).filter(s => s.gun === bugun || (s.gun < bugun && s.durum !== 'yapildi') || (s.durum === 'yapildi' && s.yapildiGun === bugun))

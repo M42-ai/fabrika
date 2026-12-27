@@ -39,13 +39,18 @@ const V = (() => {
       l.forEach(d => { S.doner[d.id] = { ...d, durum: 'teslim', teslimGun: bugun(), fiyat: C.fiyatAt(m, bugun()) }; });
       if (m.nakit && para > 0) { const id = yeniId(); S.hareket[id] = { id, kod: hedef, gun: bugun(), tip: 'odeme', yontem: 'Nakit', tutar: para, kaynak: 'sofor' }; }
     },
+    soforGeri(hedef) {
+      const l = C.hepsi(S.doner).filter(d => d.durum === 'teslim' && d.hedef === hedef && d.teslimGun === bugun()); if (!l.length) hata('Bugün bu müşteriye verilen döner yok.');
+      l.forEach(d => { S.doner[d.id] = { ...d, durum: 'arac', teslimGun: null, fiyat: null }; });
+      C.hepsi(S.hareket).filter(h => h.kod === hedef && h.gun === bugun() && h.tip === 'odeme' && h.kaynak === 'sofor').forEach(h => { delete S.hareket[h.id]; });
+    },
     soforSayim(adet) { const id = yeniId(); S.sayim[id] = { id, gun: bugun(), zaman: new Date().toISOString(), adet, beklenen: C.dolapAdet(S, bugun()) }; },
     depocuVeri: () => ({ siparis: C.depocuListe(S, bugun()), mal: C.hepsi(S.mal).filter(m => m.gun === bugun() && m.giren === 'depocu').map(({ id, tur, kg, kimden, saat }) => ({ id, tur, kg, kimden, saat })), firmalar: C.hepsi(S.kisi).filter(k => k.tip === 'firma' && k.aktif).map(k => k.ad) }),
     depocuIsaret(id, yapildi) { V.isaretle(S.siparis[id], yapildi).forEach(([t, k, sil]) => { if (sil) delete S[t][k.id]; else S[t][k.id] = k; }); },
     depocuMal(k) { const id = yeniId(); S.mal[id] = { id, gun: bugun(), saat: k.saat, kimden: k.kimden, tur: k.tur, kg: k.kg, fiyat: null, giren: 'depocu' }; },
     depocuMalSil(id) { const m = S.mal[id]; if (!m || m.giren !== 'depocu' || m.gun !== bugun()) hata('Bu kayıt silinemez.'); delete S.mal[id]; }
   };
-  const RPC = { soforVeri: ['panel_sofor_veri', []], soforAl: ['panel_sofor_al', ['p_id', 'p_kg']], soforBirak: ['panel_sofor_birak', ['p_id']], soforTeslim: ['panel_sofor_teslim', ['p_hedef', 'p_para']], soforSayim: ['panel_sofor_sayim', ['p_adet']], depocuVeri: ['panel_depocu_veri', []], depocuIsaret: ['panel_depocu_isaret', ['p_id', 'p_yapildi']], depocuMal: ['panel_depocu_mal', ['p_mal']], depocuMalSil: ['panel_depocu_mal_sil', ['p_id']] };
+  const RPC = { soforVeri: ['panel_sofor_veri', []], soforAl: ['panel_sofor_al', ['p_id', 'p_kg']], soforBirak: ['panel_sofor_birak', ['p_id']], soforTeslim: ['panel_sofor_teslim', ['p_hedef', 'p_para']], soforGeri: ['panel_sofor_geri', ['p_hedef']], soforSayim: ['panel_sofor_sayim', ['p_adet']], depocuVeri: ['panel_depocu_veri', []], depocuIsaret: ['panel_depocu_isaret', ['p_id', 'p_yapildi']], depocuMal: ['panel_depocu_mal', ['p_mal']], depocuMalSil: ['panel_depocu_mal_sil', ['p_id']] };
 
   // ---- Supabase ----
   let sb = null;
@@ -53,7 +58,22 @@ const V = (() => {
   const sureli = (u, o = {}) => { const c = new AbortController(), z = setTimeout(() => c.abort(), 10000); return fetch(u, { ...o, signal: c.signal }).finally(() => clearTimeout(z)); }; // donan bağlantı paneli kilitlemesin
   const cevir = e => { if (/^P:/.test(e.message)) hata(e.message.slice(2)); hata(navigator.onLine === false ? 'İnternet yok. Kaydedilmedi.' : 'Kaydedilemedi. İnterneti kontrol edip tekrar dene.'); };
   const cagir = async (ad, par) => { const { data, error } = await sbYap().rpc(ad, par); if (error) cevir(error); return data; };
-  let sonNo = null, supheli = null; // sonNo: değişiklik geçmişinde en son görülen satır
+  let sonNo = null, supheli = null, tamAn = 0; // sonNo: değişiklik geçmişinde en son görülen satır
+  // Kayıtların kopyası telefonda durur (sadece sahip hesabında). Açılışta bütün geçmiş değil, son bakıştan beri değişenler iner.
+  const depo = (() => {
+    const ac = () => new Promise((r, x) => { const q = indexedDB.open('fabrika-panel', 1); q.onupgradeneeded = () => q.result.createObjectStore('k'); q.onsuccess = () => r(q.result); q.onerror = () => x(q.error); });
+    const is = async (tur, f) => { const d = await ac(); try { return await new Promise((r, x) => { const t = d.transaction('k', tur), q = f(t.objectStore('k')); t.oncomplete = () => r(q.result); t.onerror = t.onabort = () => x(t.error); }); } finally { d.close(); } };
+    const dene = p => Promise.race([p, new Promise(r => setTimeout(r, 2000))]).catch(() => null); // saklama bozuksa panel eskisi gibi hepsini indirir
+    return { oku: () => dene(is('readonly', s => s.get('S'))), yaz: x => dene(is('readwrite', s => s.put(x, 'S'))), sil: () => dene(is('readwrite', s => s.delete('S'))) };
+  })();
+  const kimim = async () => { const { data } = await sbYap().auth.getSession(); return data.session ? data.session.user.id : null; };
+  let saklaZ = null, sahipKim = null; const telefonaYaz = () => { clearTimeout(saklaZ); saklaZ = setTimeout(() => { if (sahipKim && sonNo != null) depo.yaz({ v: 1, kim: sahipKim, tamAn, sonNo, S }); }, 1500); };
+  async function sbAc() {
+    sahipKim = await kimim(); const x = await depo.oku();
+    if (!x || x.v !== 1 || x.kim !== sahipKim || !(Date.now() - x.tamAn < 30 * 864e5)) return sbYukle(); // ayda bir hepsi baştan
+    C.TABLOLAR.forEach(t => { S[t] = x.S[t] || {}; }); sonNo = x.sonNo; tamAn = x.tamAn; await sbFark();
+    const { count, error } = await sbYap().from('panel_kayit').select('id', { count: 'exact', head: true }); if (error || count !== C.topla(C.TABLOLAR, t => Object.keys(S[t]).length)) await sbYukle();
+  }
   async function sbYukle() {
     const son = await sbYap().from('panel_gecmis').select('no').order('no', { ascending: false }).range(0, 0); if (son.error) cevir(son.error);
     const yeni = {}; C.TABLOLAR.forEach(t => { yeni[t] = {}; });
@@ -61,13 +81,14 @@ const V = (() => {
       const { data, error } = await sbYap().from('panel_kayit').select('tablo,id,veri').order('tablo').order('id').range(i, i + 999); if (error) cevir(error);
       data.forEach(r => { if (yeni[r.tablo]) yeni[r.tablo][r.id] = { ...r.veri, id: r.id }; }); if (data.length < 1000) break;
     }
-    Object.assign(S, yeni); sonNo = son.data.length ? son.data[0].no : 0;
+    Object.assign(S, yeni); sonNo = son.data.length ? son.data[0].no : 0; tamAn = Date.now(); telefonaYaz();
   }
   // Sadece son bakıştan beri değişenler. Yan yana biten yazmalar atlanmasın diye 20 satır geriden okunur.
   async function sbFark() {
     if (sonNo == null) return sbYukle(); if (navigator.onLine === false) hata('İnternet yok.');
     const { data, error } = await sbYap().from('panel_gecmis').select('no,tablo,id,yeni').gt('no', sonNo - 20).order('no').range(0, 999); if (error) cevir(error);
-    if (data.length >= 1000) return sbYukle();
+    if (data.length >= 1000 || (sonNo > 0 && !data.some(r => r.no >= sonNo))) return sbYukle();
+    if (data.some(r => r.no > sonNo)) telefonaYaz();
     data.forEach(r => { if (S[r.tablo]) { if (r.yeni) S[r.tablo][r.id] = { ...r.yeni, id: r.id }; else delete S[r.tablo][r.id]; } sonNo = Math.max(sonNo, r.no); });
   }
   const duzle = x => (Array.isArray(x) ? x.map(duzle) : x && typeof x === 'object' ? Object.fromEntries(Object.keys(x).filter(k => x[k] !== undefined).sort().map(k => [k, duzle(x[k])])) : x), esit = (a, b) => JSON.stringify(duzle(a)) === JSON.stringify(duzle(b));
@@ -91,12 +112,12 @@ const V = (() => {
       }
       islemler.forEach(([t, k, sil]) => { if (sil) delete S[t][k.id]; else S[t][k.id] = k; }); if (deneme()) sakla();
     },
-    async yukle(rol) { if (deneme()) { if (!Object.keys(S.ayar).length) dYukle(); } else if (rol === 'sahip') await sbYukle(); },
+    async yukle(rol) { if (deneme()) { if (!Object.keys(S.ayar).length) dYukle(); } else if (rol === 'sahip') await sbAc(); else await depo.sil(); },
     async tazele(rol) { if (!deneme() && rol === 'sahip') await sbFark(); },
     async cagir(ad, ...p) { if (deneme()) { const c = D[ad](...p); sakla(); return c; } const [f, a] = RPC[ad]; return cagir(f, Object.fromEntries(a.map((x, i) => [x, p[i]]))); },
     bastan() { ornek(); sakla(); },
     async oturum() { const { data } = await sbYap().auth.getSession(); return data.session ? cagir('panel_rolum', {}) : null; },
     async gir(eposta, sifre) { const { error } = await sbYap().auth.signInWithPassword({ email: eposta, password: sifre }); if (error) hata(/invalid/i.test(error.message) ? 'E-posta ya da şifre yanlış.' : 'Girilemedi. İnterneti kontrol et.'); },
-    async cik() { await sbYap().auth.signOut({ scope: 'local' }); bosalt(); }
+    async cik() { clearTimeout(saklaZ); sahipKim = null; sonNo = null; await depo.sil(); await sbYap().auth.signOut({ scope: 'local' }); bosalt(); }
   };
 })();
