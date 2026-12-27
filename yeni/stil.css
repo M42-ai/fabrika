@@ -141,3 +141,8 @@ main>.alan{margin-top:12px}
 .iz.sf{height:158px;top:12px}@media(max-width:600px){.iz.sf{height:128px;top:10px}}
 .bas.t .iz.kisa{height:104px;top:8px}html{scroll-padding-bottom:120px}@media(max-width:600px){.bas.t .iz.kisa{height:92px}}
 .don button{display:flex;flex-direction:column;justify-content:flex-start}
+/* Telefonun yazısı büyütülmüşse kapalı ekranda her şey daralır */
+@media(max-width:350px){.dort small{font-size:16px}.btn{padding-inline:14px}.sec{grid-template-columns:repeat(auto-fit,minmax(118px,1fr))}.don.tek{grid-template-columns:1fr}.dort b.uzun{font-size:7.6vw}}
+@media(max-width:320px){main{padding-inline:12px}.dort{gap:8px}.dort a{padding:12px 10px}.dort span{font-size:16px;letter-spacing:-.02em}.dort b{font-size:8.6vw}.dort b.uzun{font-size:7vw}.dort .don-ciz{display:none}.sat,.kisi{flex-wrap:wrap;padding-inline:12px;gap:8px 10px}.sat>.btn{flex:1 1 100%}.sat>b,.kisi>b{margin-inline-start:auto}.sec,.sec.gen{grid-template-columns:1fr}.sec.dar{grid-template-columns:repeat(3,1fr)}.don{grid-template-columns:1fr}.alanlar{grid-template-columns:1fr}.btns .btn{flex:1 1 100%}.is .btn.kck{flex:1 1 auto}}
+@media(max-width:350px){.sat .buy{white-space:nowrap}.sat>.btn.kck{padding-inline:12px}.sec button{padding-inline:8px;overflow-wrap:anywhere}}
+@media(max-width:320px){.bas .iz{display:none}.kisi>span{flex:1 1 60%;min-width:0}.kisi>b{min-width:0;flex:1 1 100%;text-align:end}}
