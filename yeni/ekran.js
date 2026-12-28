@@ -122,12 +122,10 @@ const E = {
   ana() {
     const b = bugun(), m = bugunku('mal', b), sp = bugunku('siparis', b), dl = C.dolap(S, b), n = C.uyarilar(S, b).length;
     const y = sp.filter(x => x.durum === 'yapildi').length, ay = ayar(), eski = dl.filter(d => C.yasRenk(d, b, ay)).length;
+    const kutu = (r, i, ad, ust, alt) => h`<a class="${r}" id="git-${i}" href="#${i}"><div class="kt"><div class="yz"><span>${ad}</span><b style="--n:${Math.max(5, ust.length)}">${ust}</b><small>${alt}</small></div><div class="rs">${CIZ[r]()}</div></div></a>`;
     return h`<main class="ana"><div class="ust"><h1 tabindex="-1">${tarihUzun(b)}</h1>${V.deneme() && h`<p class="ornek">Deneme: rakamlar örnektir</p>`}</div>
     <a class="bak ${n ? '' : 'yok'}" id="git-bak" href="#bak"><i>${ik(n ? 'uyari' : 'tamam')}</i><span>${n ? `${n} şeye bakman gerek` : 'Bakman gereken bir şey yok'}</span>${ik('ileri')}</a>
-    <nav class="dort"><a class="t" id="git-tavuk" href="#tavuk">${CIZ.t()}<span>Gelen tavuk</span><b>${kg(C.r2(C.topla(m, x => x.kg)))}</b><small>${m.length ? `bugün ${m.length} kez geldi` : 'bugün gelmedi'}</small></a>
-    <a class="s" id="git-siparis" href="#siparis">${CIZ.s()}<span>Sipariş</span>${sp.length ? h`<b>${y} / ${sp.length}</b><small><em class="cubuk"><i style="width:${y / sp.length * 100}%"></i></em>döner yapıldı</small>` : h`<b>Yok</b><small>bugün sipariş girilmedi</small>`}</a>
-    <a class="d" id="git-doner" href="#doner">${donerCiz()}<span>Hazır döner</span><b>${dl.length} tane</b><small>${kg(C.r2(C.topla(dl, C.donerKg)))}${eski > 0 && h`<br>${eski} tanesi eski`}</small></a>
-    <a class="a" id="git-alacak" href="#alacak">${CIZ.a()}<span>Alacak</span><b class="uzun">${tl(C.alacak(S).borc)}</b><small>müşterilerin borcu</small></a></nav>
+    <nav class="dort">${kutu('t', 'tavuk', 'Gelen tavuk', kg(C.r2(C.topla(m, x => x.kg))), m.length ? `bugün ${m.length} kez geldi` : 'bugün gelmedi')}${sp.length ? kutu('s', 'siparis', 'Sipariş', `${y} / ${sp.length}`, h`<em class="cubuk"><i style="width:${y / sp.length * 100}%"></i></em>döner yapıldı`) : kutu('s', 'siparis', 'Sipariş', 'Yok', 'bugün sipariş girilmedi')}${kutu('d', 'doner', 'Hazır döner', dl.length + ' tane', h`${kg(C.r2(C.topla(dl, C.donerKg)))}${eski > 0 && h`<br>${eski} tanesi eski`}`)}${kutu('a', 'alacak', 'Alacak', tl(C.alacak(S).borc), 'müşterilerin borcu')}</nav>
     <aside class="yan"><h2>Bugünün siparişleri</h2>${sp.length ? sp.slice(0, 10).sort((x, y) => (x.durum === 'yapildi') - (y.durum === 'yapildi')).map(x => h`<div class="sat">${kodu(x.kod)}<span>${kg(x.kg)}</span><span class="et ${x.durum === 'yapildi' ? 'ok' : 'bek'}">${x.durum === 'yapildi' ? 'Yapıldı' : 'Bekliyor'}</span></div>`) : h`<p class="alt">Bugün sipariş yok.</p>`}</aside>
     <a class="btn yeni" id="git-isler" href="#isler">${ik('ekle')}Kayıt gir</a></main>`;
   },
