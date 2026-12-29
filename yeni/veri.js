@@ -9,7 +9,7 @@ const V = (() => {
   const deneme = () => !(window.BAGLANTI && BAGLANTI.url);
 
   // ---- Deneme ----
-  const YER = 'fabrika-deneme-2';
+  const YER = 'fabrika-deneme-3';
   const sakla = () => { try { localStorage.setItem(YER, JSON.stringify({ gun: bugun(), S })); } catch (e) {} };
   function ornek() {
     bosalt(); const b = bugun(), g = n => C.gunEkle(b, -n), koy = (t, k) => { S[t][k.id] = k; return k; }; let n = 0; const id = () => 'o' + (++n);
@@ -20,12 +20,16 @@ const V = (() => {
     [['usta', 'Usta 1'], ['usta', 'Usta 2'], ['isci', 'Ahmet'], ['isci', 'Murat'], ['firma', '1. firma'], ['firma', '2. firma']].forEach(([tip, ad]) => koy('kisi', { id: id(), tip, ad, aktif: true }));
     const o = k => { const m = S.musteri[k]; return { gogus: m.gogus, but: m.but, deri: m.deri }; };
     [['B1', 29.1, 6], ['B1', 29.1, 6], ['B1', 61.4, 2], ['B1', 29.3, 1], ['B2', 45.7, 5], ['B2', 40.1, 3], ['B3', 25.2, 2], ['B4', 98.4, 4], ['B4', 72.6, 1], ['B5', 30.5, 9], ['B6', 35.8, 7]].forEach(([k, kg, d]) => koy('doner', { id: id(), kod: k, hedef: k, gun: g(d + 2), hedefKg: Math.round(kg), kg, oran: o(k), disaridan: true, durum: 'teslim', sevkGun: g(d), teslimGun: g(d), fiyat: S.musteri[k].fiyatlar[0].fiyat }));
-    [['B1', 15000, 4], ['B2', 12000, 3], ['B3', 4284, 2], ['B4', 20000, 12], ['B5', 5000, 23], ['B6', 10000, 1]].forEach(([k, t, d]) => koy('hareket', { id: id(), kod: k, gun: g(d), tip: 'odeme', yontem: S.musteri[k].nakit ? 'Nakit' : 'Havale', tutar: t }));
+    [['B1', 15000, 4], ['B2', 12000, 3], ['B3', 4284, 2], ['B4', 20000, 12], ['B5', 5000, 23], ['B6', 10000, 1]].forEach(([k, t, d]) => koy('hareket', { id: id(), kod: k, gun: g(d), tip: 'odeme', yontem: S.musteri[k].nakit ? 'Nakit' : 'Havale', tutar: t, ...(k === 'B3' ? { kaynak: 'sofor' } : {}) }));
     [['B1', 29.1, 2], ['B1', 30.4, 2], ['B1', 28.8, 4], ['B2', 44.6, 3], ['B2', 40.2, 3], ['B2', 39.7, 8], ['B3', 25.3, 2], ['B3', 24.9, 5], ['B4', 97.8, 2], ['B4', 50.6, 3], ['B4', 49.2, 9], ['B5', 30.2, 23], ['B6', 35.4, 4], ['B6', 34.9, 6]].forEach(([k, kg, d], i) => koy('doner', { id: id(), kod: k, hedef: i === 1 || i === 2 ? 'B1' : i === 5 ? 'B1' : i === 12 ? 'B6' : null, gun: g(d), hedefKg: Math.round(kg), kg: i === 2 ? null : kg, oran: o(k), disaridan: true, durum: [1, 2, 5, 12].includes(i) ? 'liste' : 'stok', sevkGun: [1, 2, 5, 12].includes(i) ? b : null }));
     koy('mal', { id: id(), gun: b, saat: '07.40', kimden: '1. firma', tur: 'kemikliGogus', kg: 520, fiyat: 112 }); koy('mal', { id: id(), gun: b, saat: '11.15', kimden: '2. firma', tur: 'kemikliBut', kg: 300, fiyat: 68 }); koy('mal', { id: id(), gun: g(1), saat: '09.00', kimden: '1. firma', tur: 'deri', kg: 60, fiyat: 10 });
     koy('parti', { id: id(), gun: b, tur: 'kemikliGogus', kg: 520, isciler: ['Ahmet'], gogus: 454, but: 0, kanat: 0, prim: null }); koy('parti', { id: id(), gun: b, tur: 'kemikliBut', kg: 300, isciler: ['Murat'], gogus: 0, but: 198, kanat: 0, prim: null });
     koy('marine', { id: id(), gun: b, et: 'gogus', cig: 180, cikan: null }); koy('marine', { id: id(), gun: b, et: 'but', cig: 120, cikan: 137.4 });
     [['B1', 25, 1], ['B1', 30, 1], ['B1', 20, 1], ['B2', 45, 1], ['B2', 40, 0], ['B3', 25, 1], ['B4', 100, 1], ['B4', 50, 0], ['B5', 30, 1], ['B6', 35, 0]].forEach(([k, kg, y], i) => { const s = koy('siparis', { id: id(), gun: b, kod: k, kg, usta: i < 5 ? 'Usta 1' : 'Usta 2', oran: o(k), sira: i, durum: y ? 'yapildi' : 'bekliyor', yapildiGun: y ? b : null }); if (y) koy('doner', donerYap(s, b)); });
+    // Geçmiş: iki firmanın aynı malı ve haftanın aynı günü tekrarlanan siparişler
+    [['1. firma', 12, 112, 348], ['2. firma', 11, 106, 322]].forEach(([f, d, y, et]) => { koy('mal', { id: id(), gun: g(d), saat: '08.10', kimden: f, tur: 'kemikliGogus', kg: 400, fiyat: y }); koy('parti', { id: id(), gun: g(d), tur: 'kemikliGogus', kg: 400, isciler: ['Ahmet'], gogus: et, but: 0, kanat: 0, kimden: f, prim: 0 }); });
+    koy('marine', { id: id(), gun: g(10), et: 'gogus', cig: 670, cikan: 774 }); koy('terazi', { id: g(10), gun: g(10), gogus: 0, saat: {} });
+    [6, 13, 20].forEach(d => [['B3', 25], ['B3', 25], ['B6', 35]].forEach(([k, kg], i) => koy('siparis', { id: id(), gun: g(d), kod: k, kg, usta: '', oran: o(k), sira: i, durum: 'yapildi', yapildiGun: g(d) })));
     const adet = C.dolapAdet(S, b); koy('sayim', { id: id(), gun: b, zaman: b + 'T09:00', beklenen: adet, adet: { ...adet, B3: adet.B3 - 1 } });
   }
   const donerYap = (s, gun) => ({ id: 'd-' + s.id, siparis: s.id, kod: s.kod, hedef: null, gun, hedefKg: s.kg, kg: null, oran: s.oran, usta: s.usta || '', durum: 'stok' });
