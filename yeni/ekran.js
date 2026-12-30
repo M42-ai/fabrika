@@ -62,8 +62,8 @@ const kodu = k => h`<i class="kod">${k}</i>`;
 const app = document.getElementById('app'), notK = document.getElementById('not');
 let rol = null, F = {}, G = bugun(), R = { ad: '', p: '' }, mesgul = false, kirli = false, U = null, yukleniyor = true;
 let notZ; const soyle = (m, hata) => { notK.textContent = m; notK.className = 'not' + (hata ? ' hata' : ''); notK.hidden = false; clearTimeout(notZ); notZ = setTimeout(() => { notK.hidden = true; }, hata ? 5000 : 2600); };
-const dur = m => { throw Object.assign(new Error(m), { bizden: true }); };
-const oku = (k, tip, ad, bos) => { const x = C.sayiOku(F[k], tip); if (x === null) { if (bos) return null; dur(ad + ' yazılmadı.'); } if (Number.isNaN(x)) dur(ad + ' yanlış yazılmış.'); return x; };
+const dur = (m, k) => { throw Object.assign(new Error(m), { bizden: true, k }); }; // k: eksik ya da yanlış alan; uyarı onun altında yazar
+const oku = (k, tip, ad, bos) => { const x = C.sayiOku(F[k], tip); if (x === null) { if (bos) return null; dur(ad + ' yazılmadı.', k); } if (Number.isNaN(x)) dur(ad + ' yanlış yazılmış.', k); return x; };
 const kisiler = tip => C.hepsi(S.kisi).filter(k => k.tip === tip && k.aktif).map(k => k.ad).sort((a, b) => a.localeCompare(b, 'tr'));
 const kodlar = (d = true) => C.hepsi(S.musteri).filter(m => m.aktif !== false && (!d || m.id[0] === 'B')).map(m => m.id).sort(C.kodSira);
 const adi = k => (S.musteri[k] ? S.musteri[k].ad : '');
@@ -395,15 +395,15 @@ const A = {
   gun(v) { G = C.gunEkle(G, Number(v)); const { kod, tur } = F; F = { kod, tur }; }, adet(v) { F.adet = Math.min(30, Math.max(1, F.adet + Number(v))); }, hepsi() { F.hepsi = 1; }, vazgec() { F = {}; kirli = false; },
   duzelt(id, b) { const t = b.dataset.t, k = S[t][id], s = x => (x == null ? '' : sayi(x, 3)); G = k.gun; F = { ...k, kg: s(k.kg), fiyat: s(k.fiyat), gogus: s(k.gogus), but: s(k.but), kanat: s(k.kanat), cig: s(k.cig), cikan: s(k.cikan), tutar: s(k.tutar), skg: s(k.kg), tb: t }; const h2 = { mal: 'girtavuk', parti: 'giret', marine: 'girsos', hareket: 'girpara' }[t]; if (R.ad !== h2) { tasi = F; location.hash = h2; } else scrollTo(0, 0); },
   async sil() { if (!ikiKere('silOnay')) return; await V.yaz([[F.tb, S[F.tb][F.id], true]]); bitti('Silindi'); },
-  async maly() { if (!F.tur) dur('Ne geldiğini seç.'); const k = oku('kg', 'buyuk', 'Kilo'), f = oku('fiyat', 'para', 'Fiyat', true); if (!(k > 0)) dur('Kiloyu yaz.'); const es = C.hepsi(S.mal).filter(x => x.tur === F.tur && x.fiyat && x.id !== F.id).sort((a, b) => (a.gun < b.gun ? 1 : -1))[0]; emin(k > 20000 || k < 3, `${kg(k)} yazdın.`); emin(f && (es ? f > es.fiyat * 1.6 || f < es.fiyat * .6 : f > 600), `Kilosu ${tlk(f)}${es ? ', son alışta ' + tlk(es.fiyat) + ' idi' : ' yazdın'}.`); const kimden = await kisiSec('kimden', 'yenifirma', 'firma'), id = F.id || V.yeniId(); await V.yaz([['mal', { ...(S.mal[id] || {}), id, gun: G, saat: (F.saat || '').slice(0, 5), kimden: kimden || '', tur: F.tur, kg: k, fiyat: f || null }]]); bitti(); },
+  async maly() { if (!F.tur) dur('Ne geldiğini seç.', 'tur'); const k = oku('kg', 'buyuk', 'Kilo'), f = oku('fiyat', 'para', 'Fiyat', true); if (!(k > 0)) dur('Kiloyu yaz.', 'kg'); const es = C.hepsi(S.mal).filter(x => x.tur === F.tur && x.fiyat && x.id !== F.id).sort((a, b) => (a.gun < b.gun ? 1 : -1))[0]; emin(k > 20000 || k < 3, `${kg(k)} yazdın.`); emin(f && (es ? f > es.fiyat * 1.6 || f < es.fiyat * .6 : f > 600), `Kilosu ${tlk(f)}${es ? ', son alışta ' + tlk(es.fiyat) + ' idi' : ' yazdın'}.`); const kimden = await kisiSec('kimden', 'yenifirma', 'firma'), id = F.id || V.yeniId(); await V.yaz([['mal', { ...(S.mal[id] || {}), id, gun: G, saat: (F.saat || '').slice(0, 5), kimden: kimden || '', tur: F.tur, kg: k, fiyat: f || null }]]); bitti(); },
   async partiy() {
-    if (!F.tur) dur('Ne işlendiğini seç.'); const g = F.tur !== 'kemikliBut', b = F.tur === 'butun' || F.tur === 'kemikliBut', kn = F.tur === 'butun' || F.tur === 'kanatliGogus', x = { gun: G, tur: F.tur, kg: oku('kg', 'buyuk', 'İşlenen kilo'), gogus: g ? oku('gogus', 'buyuk', 'Çıkan göğüs') : 0, but: b ? oku('but', 'buyuk', 'Çıkan but') : 0, kanat: kn ? oku('kanat', 'buyuk', 'Çıkan kanat') : 0 };
-    if (!(x.kg > 0)) dur('Kiloyu yaz.'); if (C.partiHesap(S, x).olmaz) dur('Çıkan et girenden fazla. Kiloları kontrol et.'); const y = (F.yeniisci || '').trim(); if (y) { await kisiSec('_', 'yeniisci', 'isci'); if (!F.isciler.includes(y)) F.isciler = [...F.isciler, y]; F.yeniisci = ''; } if (!F.isciler.length) dur('Kimin yaptığını seç.');
+    if (!F.tur) dur('Ne işlendiğini seç.', 'tur'); const g = F.tur !== 'kemikliBut', b = F.tur === 'butun' || F.tur === 'kemikliBut', kn = F.tur === 'butun' || F.tur === 'kanatliGogus', x = { gun: G, tur: F.tur, kg: oku('kg', 'buyuk', 'İşlenen kilo'), gogus: g ? oku('gogus', 'buyuk', 'Çıkan göğüs') : 0, but: b ? oku('but', 'buyuk', 'Çıkan but') : 0, kanat: kn ? oku('kanat', 'buyuk', 'Çıkan kanat') : 0 };
+    if (!(x.kg > 0)) dur('Kiloyu yaz.', 'kg'); if (C.partiHesap(S, x).olmaz) dur('Çıkan et girenden fazla. Kiloları kontrol et.', 'kg'); const y = (F.yeniisci || '').trim(); if (y) { await kisiSec('_', 'yeniisci', 'isci'); if (!F.isciler.includes(y)) F.isciler = [...F.isciler, y]; F.yeniisci = ''; } if (!F.isciler.length) dur('Kimin yaptığını seç.', 'isciler');
     const e = S.parti[F.id], ayni = e && ['tur', 'kg', 'gogus', 'but', 'kanat'].every(k => e[k] === x[k]) && e.isciler.join() === F.isciler.join(), k = { ...x, id: F.id || V.yeniId(), isciler: F.isciler, kimden: (f => (f.includes(F.kimden) ? F.kimden : f.length === 1 ? f[0] : null))(C.turFirma(S, F.tur, G)), prim: ayni ? e.prim : null }; await V.yaz([['parti', k]]); const o = C.partiHesap(S, k); bitti(o.oneri && k.prim == null ? 'Kaydedildi. Prim onayını bekliyor.' : 'Kaydedildi');
   },
-  async marineny() { if (!F.et) dur('Hangi et olduğunu seç.'); const c = oku('cig', 'buyuk', 'Soslanmadan önceki kilo'), k = oku('cikan', 'buyuk', 'Soslandıktan sonraki kilo', true); if (!(c > 0)) dur('Kiloyu yaz.'); await V.yaz([['marine', { id: F.id || V.yeniId(), gun: G, et: F.et, cig: c, cikan: k || null }]]); bitti(); },
+  async marineny() { if (!F.et) dur('Hangi et olduğunu seç.', 'et'); const c = oku('cig', 'buyuk', 'Soslanmadan önceki kilo'), k = oku('cikan', 'buyuk', 'Soslandıktan sonraki kilo', true); if (!(c > 0)) dur('Kiloyu yaz.', 'cig'); await V.yaz([['marine', { id: F.id || V.yeniId(), gun: G, et: F.et, cig: c, cikan: k || null }]]); bitti(); },
   async sipy() {
-    const m = S.musteri[F.kod]; if (!m) dur('Kim için olduğunu seç.'); const k = oku('kg', 'kg', 'Kilo'); if (!(k > 0 && k <= 300)) dur('Döner kilosu 1 ile 300 arasında olmalı.'); if (!C.oranTamam(m)) dur(F.kod + ' için oran girilmemiş. Müşteriler ekranından yaz.');
+    const m = S.musteri[F.kod]; if (!m) dur('Kim için olduğunu seç.', 'kod'); const k = oku('kg', 'kg', 'Kilo'); if (!(k > 0 && k <= 300)) dur('Döner kilosu 1 ile 300 arasında olmalı.', 'kg'); if (!C.oranTamam(m)) dur(F.kod + ' için oran girilmemiş. Müşteriler ekranından yaz.', 'kod');
     const son = Date.now(), { kod, usta, adet } = F; await V.yaz(Array.from({ length: adet }, (_, i) => ['siparis', { id: V.yeniId(), gun: G, kod, kg: k, usta: usta || '', oran: { gogus: m.gogus, but: m.but, deri: m.deri }, sira: son + i, durum: 'bekliyor', yapildiGun: null }])); bitti(`${kod}: ${adet} döner eklendi`); F = { kod, usta };
   },
   async sipsil(id) { if (ikiKere('so-' + id)) { await V.yaz([['siparis', S.siparis[id], true]]); soyle('Silindi'); } },
@@ -414,29 +414,29 @@ const A = {
   async kasay() { const t = oku('kasa', 'para', 'Şoförden aldığın para'); emin(t > C.kasa(S, G).beklenen * 1.5, `${tlk(t)} yazdın.`); await V.yaz([['goruldu', { id: 'kasa-' + G, gun: G, alinan: C.r2(t) }]]); bitti(); },
   async kasageri() { await V.yaz([['goruldu', S.goruldu['kasa-' + G], true]]); soyle('Teslim kaydı silindi'); },
   async isaret(id) { const y = rol === 'depocu' ? U.siparis.find(x => x.id === id).yapildi : S.siparis[id].durum === 'yapildi'; if (y && !ikiKere('ge-' + id)) return; if (rol === 'depocu') await kesin(() => V.cagir('depocuIsaret', id, !y), () => (U.siparis.find(x => x.id === id) || {}).yapildi === !y); else await V.yaz(V.isaretle(S.siparis[id], !y)); delete F['ge-' + id]; soyle(y ? 'Geri alındı' : 'Yapıldı'); },
-  async tart(id) { const k = oku('kg', 'kg', 'Kilo'); if (!(k > 0 && k <= 300)) dur('Kiloyu yaz.'); await V.yaz([['doner', { ...S.doner[id], kg: k }]]); bitti(); },
-  async tarthepsi() { const l = Object.keys(F).filter(k => k.startsWith('t-') && String(F[k]).trim()).map(k => { const d = S.doner[k.slice(2)], x = oku(k, 'kg', d.kod + ' kilosu'); if (!(x > 0 && x <= 300)) dur(d.kod + ' kilosu yanlış.'); return ['doner', { ...d, kg: x }]; }); if (!l.length) dur('Hiç kilo yazmadın.'); const uz = l.find(([, d]) => Math.abs(d.kg - d.hedefKg) > d.hedefKg * .2); if (uz && !F.uzakOnay) { F.uzakOnay = 1; dur(`${uz[1].kod}: istenen ${kg(uz[1].hedefKg)}, yazdığın ${kg(uz[1].kg)}. Doğruysa tekrar kaydet.`); } await V.yaz(l); bitti(l.length + ' döner tartıldı'); },
-  async stokekle() { const m = S.musteri[F.kod]; if (!m) dur('Kimin döneri olduğunu seç.'); const k = oku('kg', 'kg', 'Kilo'), y = oku('yas', 'tam', 'Kaç gün önce yapıldığı'); if (!(k > 0 && k <= 300)) dur('Kiloyu yaz.'); if (!Number.isInteger(y) || y < 1 || y > 365) dur('Gün 1 ile 365 arasında olmalı.'); await V.yaz([['doner', { id: V.yeniId(), kod: F.kod, hedef: null, gun: C.gunEkle(bugun(), -y), hedefKg: k, kg: k, oran: C.oranTamam(m) ? { gogus: m.gogus, but: m.but, deri: m.deri } : null, disaridan: true, durum: 'stok' }]]); bitti('Dolaba eklendi'); },
+  async tart(id) { const k = oku('kg', 'kg', 'Kilo'); if (!(k > 0 && k <= 300)) dur('Kiloyu yaz.', 'kg'); await V.yaz([['doner', { ...S.doner[id], kg: k }]]); bitti(); },
+  async tarthepsi() { const l = Object.keys(F).filter(k => k.startsWith('t-') && String(F[k]).trim()).map(k => { const d = S.doner[k.slice(2)], x = oku(k, 'kg', d.kod + ' kilosu'); if (!(x > 0 && x <= 300)) dur(d.kod + ' kilosu yanlış.', k); return ['doner', { ...d, kg: x }]; }); if (!l.length) dur('Hiç kilo yazmadın.'); const uz = l.find(([, d]) => Math.abs(d.kg - d.hedefKg) > d.hedefKg * .2); if (uz && !F.uzakOnay) { F.uzakOnay = 1; dur(`${uz[1].kod}: istenen ${kg(uz[1].hedefKg)}, yazdığın ${kg(uz[1].kg)}. Doğruysa tekrar kaydet.`); } await V.yaz(l); bitti(l.length + ' döner tartıldı'); },
+  async stokekle() { const m = S.musteri[F.kod]; if (!m) dur('Kimin döneri olduğunu seç.', 'kod'); const k = oku('kg', 'kg', 'Kilo'), y = oku('yas', 'tam', 'Kaç gün önce yapıldığı'); if (!(k > 0 && k <= 300)) dur('Kiloyu yaz.', 'kg'); if (!Number.isInteger(y) || y < 1 || y > 365) dur('Gün 1 ile 365 arasında olmalı.', 'yas'); await V.yaz([['doner', { id: V.yeniId(), kod: F.kod, hedef: null, gun: C.gunEkle(bugun(), -y), hedefKg: k, kg: k, oran: C.oranTamam(m) ? { gogus: m.gogus, but: m.but, deri: m.deri } : null, disaridan: true, durum: 'stok' }]]); bitti('Dolaba eklendi'); },
   async listeden(id) { await V.yaz([['doner', { ...S.doner[id], durum: 'stok', hedef: null, sevkGun: null, sebep: null }]]); soyle('Dolapta'); },
   async cikar(id) { await V.yaz([['doner', { ...S.doner[id], durum: 'cikarildi', hedef: null, sevkGun: null, sebep: F.sebep, cikisGun: bugun() }]]); bitti('Stoktan çıkarıldı'); },
   async teslimgeri(id) { await V.yaz([['doner', { ...S.doner[id], durum: 'arac', teslimGun: null, fiyat: null }]]); soyle('Teslim geri alındı. Aldığın para yazılıysa onu ayrıca düzelt.'); },
   async sevk(id) { const d = S.doner[id]; if (d.durum === 'liste') await V.yaz([['doner', { ...d, durum: 'stok', hedef: null, sevkGun: null }]]); else await V.yaz([['doner', { ...d, durum: 'liste', hedef: F.kod, sevkGun: G }]]); },
-  async paray() { if (!F.kod) dur('Kim olduğunu seç.'); const t = oku('tutar', 'para', 'Tutar'); if (!(t > 0)) dur('Tutarı yaz.'); emin(t < 10 || t > 1000000, `${tlk(t)} yazdın.`); const e = S.hareket[F.id] || {}, sk = F.tip === 'satis' ? oku('skg', 'buyuk', 'Kilo', true) : null; await V.yaz([['hareket', { ...e, id: F.id || V.yeniId(), gun: G, kod: F.kod, tip: F.tip, tutar: C.r2(t), yontem: F.tip === 'odeme' ? F.yontem : null, kg: sk, not: F.tip === 'odeme' ? '' : (F.not || '').trim() }]]); bitti(); },
+  async paray() { if (!F.kod) dur('Kim olduğunu seç.', 'kod'); const t = oku('tutar', 'para', 'Tutar'); if (!(t > 0)) dur('Tutarı yaz.', 'tutar'); emin(t < 10 || t > 1000000, `${tlk(t)} yazdın.`); const e = S.hareket[F.id] || {}, sk = F.tip === 'satis' ? oku('skg', 'buyuk', 'Kilo', true) : null; await V.yaz([['hareket', { ...e, id: F.id || V.yeniId(), gun: G, kod: F.kod, tip: F.tip, tutar: C.r2(t), yontem: F.tip === 'odeme' ? F.yontem : null, kg: sk, not: F.tip === 'odeme' ? '' : (F.not || '').trim() }]]); bitti(); },
   bitti(k) { if (F.saat[k]) { delete F.saat[k]; F[k] = ''; } else { F.saat[k] = V.saat(); F[k] = '0'; } kirli = true; },
-  async teraziy() { const x = { id: G, gun: G, saat: {} };['gogus', 'but', 'deri'].forEach(k => { x[k] = oku(k, 'buyuk', BAS(C.ET[k]), true); if (x[k] === 0 && F.saat[k]) x.saat[k] = F.saat[k]; }); const bos = x.gogus == null && x.but == null && x.deri == null; if (bos && !S.terazi[G]) dur('Hiçbir şey yazmadın.'); await V.yaz([...(bos ? [['terazi', S.terazi[G], true]] : [['terazi', x]]), ...C.hepsi(S.goruldu).filter(g => g.id.startsWith('terazi-' + G)).map(g => ['goruldu', g, true])]); bitti(); },
+  async teraziy() { const x = { id: G, gun: G, saat: {} };['gogus', 'but', 'deri'].forEach(k => { x[k] = oku(k, 'buyuk', BAS(C.ET[k]), true); if (x[k] === 0 && F.saat[k]) x.saat[k] = F.saat[k]; }); const bos = x.gogus == null && x.but == null && x.deri == null; if (bos && !S.terazi[G]) dur('Hiçbir şey yazmadın.', 'gogus'); await V.yaz([...(bos ? [['terazi', S.terazi[G], true]] : [['terazi', x]]), ...C.hepsi(S.goruldu).filter(g => g.id.startsWith('terazi-' + G)).map(g => ['goruldu', g, true])]); bitti(); },
   myeni(t) { const n = Math.max(0, ...Object.keys(S.musteri).filter(k => k[0] === t).map(k => Number(k.slice(1)))) + 1; location.hash = 'musteri-' + t + n; },
   async musteriy(k) {
-    const m = S.musteri[k] || { id: k, fiyatlar: [] }, b = k[0] === 'B', y = { ...m, ad: (F.ad || '').trim(), nakit: F.nakit === 'e', aktif: F.aktif === 'e' }; if (!y.ad) dur('Adını yaz.');
-    if (b) { ['gogus', 'but', 'deri'].forEach(x => { y[x] = oku(x, 'oran', BAS(C.ET[x])); }); if (!C.oranTamam(y)) dur('Oranların toplamı 100 olmalı.'); const f = oku('fiyat', 'para', 'Fiyat', true); if (f === 0) dur('Fiyat 0 olamaz.'); const ef = C.fiyatAt(m, bugun()); emin(f && ef && (f > ef * 1.5 || f < ef * .6), `Kilo fiyatı ${tlk(ef)} iken ${tlk(f)} yazdın.`); const g = F.fgun === 'g' ? '2020-01-01' : F.fgun === 'y' ? C.gunEkle(bugun(), 1) : bugun(); if (f != null && f !== C.fiyatAt(m, g)) y.fiyatlar = C.fiyatYaz(m.fiyatlar, f, g); }
-    await V.yaz([['musteri', y]]); bitti(); location.hash = 'musteriler';
+    const m = S.musteri[k] || { id: k, fiyatlar: [] }, b = k[0] === 'B', y = { ...m, ad: (F.ad || '').trim(), nakit: F.nakit === 'e', aktif: F.aktif === 'e' }; if (!y.ad) dur('Adını yaz.', 'ad');
+    if (b) { ['gogus', 'but', 'deri'].forEach(x => { y[x] = oku(x, 'oran', BAS(C.ET[x])); }); if (!C.oranTamam(y)) dur('Oranların toplamı 100 olmalı.', 'gogus'); const f = oku('fiyat', 'para', 'Fiyat', true); if (f === 0) dur('Fiyat 0 olamaz.', 'fiyat'); const ef = C.fiyatAt(m, bugun()); emin(f && ef && (f > ef * 1.5 || f < ef * .6), `Kilo fiyatı ${tlk(ef)} iken ${tlk(f)} yazdın.`); const g = F.fgun === 'g' ? '2020-01-01' : F.fgun === 'y' ? C.gunEkle(bugun(), 1) : bugun(); if (f != null && f !== C.fiyatAt(m, g)) y.fiyatlar = C.fiyatYaz(m.fiyatlar, f, g); }
+    await V.yaz([['musteri', y]]); bitti(); don('#musteriler');
   },
   async ayary() {
     const y = { id: bugun(), gun: bugun(), teyitli: F.teyitli === 'e' }; ORAN.forEach(([, l]) => l.forEach(([k, ad]) => { y[k] = oku(k, 'para', ad, k === 'kgKanat' || k === 'kgGogus'); }));
-    if (Math.abs(y.gogusPay + y.butPay - 100) > .001) dur('Göğüs ve but payı toplamı 100 olmalı.'); ['kanat', 'gogusEt', 'butEt', 'kgKanat', 'kgGogus', 'prim', 'marineArtis', 'kdv'].forEach(k => { if (y[k] > 100) dur('Yüzdeler 100\'ü geçemez.'); }); if (!y.gogusEt || !y.butEt || (y.kgKanat || 0) + (y.kgGogus || 0) > 100) dur('Et oranlarını kontrol et.'); if (y.kgGogus === 0) y.kgGogus = null; if (y.kirmizi <= y.sari) dur('Kırmızı gün, sarı günden büyük olmalı.');
+    if (Math.abs(y.gogusPay + y.butPay - 100) > .001) dur('Göğüs ve but payı toplamı 100 olmalı.', 'gogusPay'); ['kanat', 'gogusEt', 'butEt', 'kgKanat', 'kgGogus', 'prim', 'marineArtis', 'kdv'].forEach(k => { if (y[k] > 100) dur('Yüzdeler 100\'ü geçemez.', k); }); if (!y.gogusEt || !y.butEt || (y.kgKanat || 0) + (y.kgGogus || 0) > 100) dur('Et oranlarını kontrol et.'); if (y.kgGogus === 0) y.kgGogus = null; if (y.kirmizi <= y.sari) dur('Kırmızı gün, sarı günden büyük olmalı.', 'kirmizi');
     y.tarif = F.tarif.map((_, i) => (F['ta' + i].trim() ? { ad: F['ta' + i].trim(), kg: oku('tk' + i, 'kg', F['ta' + i] + ' kilosu'), fiyat: oku('tf' + i, 'para', F['ta' + i] + ' fiyatı') } : null)).filter(Boolean); y.giderler = F.giderler.map((_, i) => (F['ga' + i].trim() ? { ad: F['ga' + i].trim(), tutar: oku('gt' + i, 'para', F['ga' + i] + ' tutarı') } : null)).filter(Boolean);
     await V.yaz([['ayar', y]]); bitti('Oranlar bugünden geçerli');
   },
-  async kisiekle(t) { const a = (F['k-' + t] || '').trim(); if (!a) dur('Adını yaz.'); if (C.hepsi(S.kisi).some(k => k.tip === t && k.aktif && k.ad === a)) dur('Bu ad zaten var.'); await V.yaz([['kisi', { id: V.yeniId(), tip: t, ad: a, aktif: true }]]); bitti('Eklendi'); },
+  async kisiekle(t) { const a = (F['k-' + t] || '').trim(); if (!a) dur('Adını yaz.', 'k-' + t); if (C.hepsi(S.kisi).some(k => k.tip === t && k.aktif && k.ad === a)) dur('Bu ad zaten var.', 'k-' + t); await V.yaz([['kisi', { id: V.yeniId(), tip: t, ad: a, aktif: true }]]); bitti('Eklendi'); },
   async kisisil(id) { if (ikiKere('ko-' + id)) { await V.yaz([['kisi', { ...S.kisi[id], aktif: false }]]); bitti('Listeden çıkarıldı'); } },
   primayar(id) { const u = C.uyarilar(S, bugun()).find(x => x.id === id); F['pa-' + id] = 1; F['pt-' + id] = u.h.oneri; }, primaz(id) { F['pt-' + id] = Math.max(0, F['pt-' + id] - 50); }, primcok(id) { F['pt-' + id] += 50; },
   primver(id) { const u = C.uyarilar(S, bugun()).find(x => x.id === id); return primYaz(id, F['pt-' + id] ?? u.h.oneri); }, primyok: id => primYaz(id, 0), primgeri: async id => { await V.yaz([['parti', { ...S.parti[id], prim: null }]]); soyle('Prim yeniden onay bekliyor'); },
@@ -444,18 +444,57 @@ const A = {
   ozet(k) { const x = C.hesap(S, k), y = `${tarih(bugun())} hesap özeti\n${x.satirlar.slice(0, 15).reverse().map(s => `${tarih(s.gun)}: ${s.tip === 'mal' ? kg(s.kg) + ' döner' : s.tip === 'odeme' ? 'ödeme' : s.not || 'diğer'} ${tlk(s.tutar)}`).join('\n')}\nKalan borç: ${tlk(x.borc)}`; return navigator.clipboard.writeText(y).then(() => soyle('Kopyalandı. WhatsApp\'a yapıştır.'), () => soyle('Kopyalanamadı.', true)); },
   resimkaydet() { resimler.forEach((r, i) => setTimeout(() => { const a = document.createElement('a'); a.href = URL.createObjectURL(blobYap(r)); a.download = r.ad; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9e3); }, i * 400)); soyle('Kaydedilmediyse resme uzun basıp kaydet.'); },
   async resimpaylas() { const f = resimler.map(r => new File([blobYap(r)], r.ad, { type: 'image/png' })); if (!(navigator.canShare && navigator.canShare({ files: f }))) dur('Bu cihaz doğrudan göndermiyor. Resmi kaydedip WhatsApp\'tan gönder.'); try { await navigator.share({ files: f }); } catch (e) { if (e.name !== 'AbortError') dur('Gönderilemedi. Resmi kaydedip WhatsApp\'tan gönder.'); } },
-  async al(id) { const d = U.liste.flatMap(x => x.donerler).find(x => x.id === id); let k = d.kg; if (!d.tartildi || F['kf-' + id]) { k = oku('e-' + id, 'kg', 'Etiketteki kilo'); if (!(k > 0 && k <= 300)) dur('Etiketteki kiloyu yaz.'); if (Math.abs(k - d.kg) > d.kg * .2 && !F['eo-' + id]) { F['eo-' + id] = 1; dur(`Listede ${kg(d.kg)}, yazdığın ${kg(k)}. Doğruysa tekrar Aldım'a bas.`); } } await kesin(() => V.cagir('soforAl', id, k), () => aracta((x, y) => y.id === id)); },
+  async al(id) { const d = U.liste.flatMap(x => x.donerler).find(x => x.id === id); let k = d.kg; if (!d.tartildi || F['kf-' + id]) { k = oku('e-' + id, 'kg', 'Etiketteki kilo'); if (!(k > 0 && k <= 300)) dur('Etiketteki kiloyu yaz.', 'e-' + id); if (Math.abs(k - d.kg) > d.kg * .2 && !F['eo-' + id]) { F['eo-' + id] = 1; dur(`Listede ${kg(d.kg)}, yazdığın ${kg(k)}. Doğruysa tekrar Aldım'a bas.`); } } await kesin(() => V.cagir('soforAl', id, k), () => aracta((x, y) => y.id === id)); },
   kfark(id) { F['kf-' + id] = 1; }, birak: id => kesin(() => V.cagir('soforBirak', id), () => U.liste.some(x => x.donerler.some(y => y.id === id && y.durum === 'liste'))), baska(k) { F['pb-' + k] = 1; },
   async teslimt(k, b) { await kesin(() => V.cagir('soforTeslim', k, Number(b.dataset.t)), () => !aracta(x => x.hedef === k)); soyle(k + ' teslim edildi'); },
   async teslimp(k) { const n = U.liste.find(x => x.hedef === k).nakit; const t = n ? oku('p-' + k, 'para', 'Aldığın para') : 0; await kesin(() => V.cagir('soforTeslim', k, t), () => !aracta(x => x.hedef === k)); soyle(k + ' teslim edildi'); },
   async teslimiptal(k) { if (!ikiKere('ti-' + k)) return; await kesin(() => V.cagir('soforGeri', k), () => !U.verilen.some(x => x.hedef === k)); F = {}; soyle(k + ' geri alındı, yeniden araçta'); },
-  async sayy() { const o = {}; U.kodlar.forEach(k => { const n = oku('n-' + k, 'tam', k); if (!Number.isInteger(n)) dur(k + ' tam sayı olmalı.'); o[k] = n; }); await V.cagir('soforSayim', o); bitti('Sayım gönderildi'); location.hash = 'ana'; },
-  async gelenyaz() { if (!F.tur) dur('Ne geldiğini seç.'); const k = oku('kg', 'buyuk', 'Kilo'), f = (F.yenifirma || '').trim() || F.kimden; if (!(k > 0)) dur('Kiloyu yaz.'); if (!f) dur('Kimden geldiğini seç.'); emin(k > 20000 || k < 3, `${kg(k)} yazdın.`);
+  async sayy() { const o = {}; U.kodlar.forEach(k => { const n = oku('n-' + k, 'tam', k); if (!Number.isInteger(n)) dur(k + ' tam sayı olmalı.', 'n-' + k); o[k] = n; }); await V.cagir('soforSayim', o); bitti('Sayım gönderildi'); don('#ana'); },
+  async gelenyaz() { if (!F.tur) dur('Ne geldiğini seç.', 'tur'); const k = oku('kg', 'buyuk', 'Kilo'), f = (F.yenifirma || '').trim() || F.kimden; if (!(k > 0)) dur('Kiloyu yaz.', 'kg'); if (!f) dur('Kimden geldiğini seç.', 'kimden'); emin(k > 20000 || k < 3, `${kg(k)} yazdın.`);
     const m = { tur: F.tur, kg: k, kimden: f, saat: F.saat || V.saat() }, var1 = new Set(U.mal.map(x => x.id)), yeni = () => U.mal.filter(x => !var1.has(x.id) && x.tur === m.tur && x.kg === k && x.kimden === f);
     await kesin(() => V.cagir('depocuMal', m), () => yeni().length > 0); await rolVeri(); for (const x of yeni().slice(1)) await V.cagir('depocuMalSil', x.id); bitti(); },
   async gelensil(id) { if (ikiKere('gs-' + id)) { await V.cagir('depocuMalSil', id); bitti('Silindi'); } },
   async rol(v) { rol = v; await V.yukle(rol); location.hash = 'ana'; }, bastan() { V.bastan(); soyle('Örnekler yenilendi'); },
   tekrar() { location.reload(); }, bos() {}
+};
+
+// ---- Geri: ekrandaki düğme ile telefonun geri hareketi aynı geçmişi kullanır ----
+// Her geçmiş adımının sırası history.state.n'de durur; yol[n] o ekranın adresi, kaydırma yeri ve "hepsini göster" halidir.
+history.scrollRestoration = 'manual';
+let adim = null, gidiyor = false, yerine = false; const yol = [];
+const git1 = n => { gidiyor = true; setTimeout(() => { gidiyor = false; }, 1000); history.go(n); };
+const degis = u => { yerine = true; location.replace(u); };
+const geriGit = u => { if (gidiyor) return; if (adim > 0) git1(-1); else degis(u); };
+const don = u => { for (let i = adim - 1; i >= 0; i--) if (yol[i] && (yol[i].u || '#ana') === (u || '#ana')) return git1(i - adim); degis(u); };
+const adimAt = () => { // döner: geri gelinen ekranın saklanan hali, yeni ekransa null
+  if (adim != null && yol[adim]) { yol[adim].y = scrollY; yol[adim].hepsi = F.hepsi; }
+  const n = history.state?.n, eski = Number.isInteger(n) ? yol[n] : null; gidiyor = false;
+  if (Number.isInteger(n)) adim = n; else { adim = adim == null ? 0 : yerine ? adim : adim + 1; yol.length = adim; try { history.replaceState({ n: adim }, ''); } catch (e) {} }
+  yerine = false; const ayni = eski && eski.u === location.hash ? eski : null; yol[adim] = ayni || { u: location.hash, y: 0 }; return ayni;
+};
+
+// ---- Eksik alan: uyarı sorunun altında yazar, ekran oraya gider ----
+let HATA = null;
+const hataYeri = k => { const g = document.getElementById('f-' + k); if (g) return { g, kutu: g.closest('.satir3,.satir2,.sat,.alanlar>div,main>div') || g.parentElement }; const b = [...app.querySelectorAll('[data-i="sec"]')].find(x => x.dataset.k === k), f = b?.closest('fieldset'); return f ? { g: b, kutu: f } : null; };
+const hataYaz = () => {
+  const y = HATA && hataYeri(HATA.k); if (!y) return null; const p1 = document.createElement('p'); p1.className = 'hy'; p1.id = 'hy'; p1.textContent = HATA.m;
+  const al = y.g.closest('.alan'); if (y.kutu.matches('.satir3,.satir2')) y.kutu.after(p1); else if (al && y.kutu.contains(al)) al.after(p1); else y.kutu.append(p1);
+  y.g.setAttribute('aria-describedby', 'hy'); if (y.g.tagName === 'INPUT') y.g.setAttribute('aria-invalid', 'true'); return { ...y, p1 };
+};
+const hataSil = () => { HATA = null; document.getElementById('hy')?.remove(); app.querySelectorAll('[aria-invalid]').forEach(x => x.removeAttribute('aria-invalid')); };
+const azHareket = matchMedia('(prefers-reduced-motion:reduce)');
+const hataGit = () => { const y = hataYeri(HATA.k), u = document.getElementById('hy'); if (!y || !u) return; y.g.focus({ preventScroll: true }); const a = y.kutu.getBoundingClientRect(), z = u.getBoundingClientRect(); if (a.top < 12 || z.bottom > innerHeight - 120) scrollTo({ top: scrollY + a.top - 24, behavior: azHareket.matches ? 'auto' : 'smooth' }); };
+
+// ---- Kayıt sürerken düğme, kayıttan sonra satırlar ----
+const SESSIZ = ['resimpaylas', 'ozet', 'rol']; // kayıt yapmayanlar
+const suruyor = b => { // düğmenin yeri ve boyu değişmez, yalnız yazısı değişir
+  const g = b.offsetWidth, yazi = g < 112 ? 'Bekle' : 'Kaydediliyor', s = b.closest('.don') && b.querySelector('span'); document.body.classList.add('bekle'); b.classList.add('suruyor'); b.setAttribute('aria-busy', 'true');
+  if (s) { s.textContent = yazi; return; } const st = getComputedStyle(b), px = Math.min(parseFloat(st.fontSize), (g - 12) / (yazi.length * .58)); Object.assign(b.style, { width: g + 'px', height: b.offsetHeight + 'px', minWidth: 0, flex: 'none', paddingInline: '4px', fontSize: px + 'px' }); b.textContent = yazi;
+};
+const satirlar = () => { const m = new Map(); app.querySelectorAll('[data-i="isaret"]').forEach(b => { const e = b.closest('.sat,tr'); if (e) m.set(b.id, { e, y: e.getBoundingClientRect().top, on: b.getAttribute('aria-pressed') }); }); if (m.size) app.querySelectorAll('main>h2').forEach(e => m.set('h-' + e.textContent, { e, y: e.getBoundingClientRect().top })); return m; };
+const kaydirSatir = (once1, id) => { // basılan satır yeni yerinde belirir, kalanlar eski yerinden kayar
+  const yeni = satirlar(); if (!once1.has(id) || !yeni.has(id) || once1.get(id).on === yeni.get(id).on) return;
+  yeni.forEach((x, k) => { const o = once1.get(k); if (k === id || !o) { x.e.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'cubic-bezier(.23,1,.32,1)' }); return; } const f = o.y - x.y; if (Math.abs(f) > 1 && !azHareket.matches) x.e.animate([{ transform: `translateY(${f}px)` }, { transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.77,0,.175,1)' }); });
 };
 
 // ---- Çizim ----
@@ -471,22 +510,30 @@ function ciz(odak) {
   else if (R.ad === 'dn' && F.kg == null && S.doner[R.p]) { F.kg = S.doner[R.p].kg != null ? sayi(S.doner[R.p].kg, 3) : ''; ic = E.dn(R.p); } else ic = masa() ? (M[R.ad] || (E[R.ad] && !['isler'].includes(R.ad) ? E[R.ad] : M.ana))(R.p) : (E[R.ad] || E.ana)(R.p);
   const ms = masa() && !yukleniyor && !acilmadi; document.body.classList.toggle('masa', ms); if (ms) ic = h`${menu()}<div class="icerik">${ic}</div>`; const mk = ms && document.querySelector('.menu')?.scrollTop;
   app.innerHTML = ic.s + (V.deneme() && !ms && rol && (rol !== 'sahip' || R.ad === 'isler') ? `<main style="padding-top:0"><button type="button" class="btn ac kaydet" data-i="kisidegis" id="kisidegis">Denemede kişi değiştir</button></main>` : '');
-  if (mk) app.querySelector('.menu').scrollTop = mk;
+  if (mk) app.querySelector('.menu').scrollTop = mk; hataYaz();
   if (odak === 'sayfa') { scrollTo(0, 0); app.querySelector('h1')?.focus({ preventScroll: true }); } else if (odak) document.getElementById(odak)?.focus({ preventScroll: true });
 }
 A.kisidegis = () => { rol = null; };
 async function git() {
-  const [ad, ...q] = decodeURIComponent(location.hash.slice(1)).split('-'); if (sonHash === location.hash && !tasi) return; if (kirli && !F.id && FORM.includes(R.ad)) taslak[sonHash] = { F, G, gun: bugun() }; sonHash = location.hash; R = { ad: ad || 'ana', p: q.join('-') };
+  const [ad, ...q] = decodeURIComponent(location.hash.slice(1)).split('-'); if (sonHash === location.hash && !tasi) return; if (kirli && !F.id && FORM.includes(R.ad)) taslak[sonHash] = { F, G, gun: bugun() }; sonHash = location.hash; const geriden = adimAt(); HATA = null; R = { ad: ad || 'ana', p: q.join('-') };
   if (R.ad === 'cik' && !V.deneme()) { await V.cik(); rol = null; U = null; location.hash = 'ana'; return; } // düğmesi yok: başka hesaba geçmek için adrese #cik yazılır
   if (R.ad === 'ana' || R.ad === 'isler' || (kasaGun && R.ad !== 'girpara')) { G = bugun(); kasaGun = false; } // uyarıdan açılan eski gün başka ekrana taşınmasın
-  const ts = !tasi && taslak[sonHash]; delete taslak[sonHash]; F = tasi || {}; tasi = null; kirli = false; if (ts && ts.gun === bugun() && rol) { F = ts.F; G = ts.G; kirli = true; soyle('Yarım kalan yazdıkların duruyor'); } if (!yukleniyor) { try { await rolVeri(); } catch (e) { soyle(e.message, true); } ciz('sayfa'); }
+  const ts = !tasi && taslak[sonHash]; delete taslak[sonHash]; F = tasi || (geriden?.hepsi ? { hepsi: 1 } : {}); tasi = null; kirli = false; if (ts && ts.gun === bugun() && rol) { F = ts.F; G = ts.G; kirli = true; soyle('Yarım kalan yazdıkların duruyor'); } if (!yukleniyor) { try { await rolVeri(); } catch (e) { soyle(e.message, true); } ciz('sayfa'); if (geriden) scrollTo(0, geriden.y); }
 }
+let koru = 0; // kayıttan sonra satırlar yer değiştirir; parmağın ikinci değişi yanlış satıra gitmesin
+app.addEventListener('click', e => { if (performance.now() < koru && e.target.closest('[data-i],main a')) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
 app.addEventListener('click', async e => {
-  const b = e.target.closest('[data-i]'); if (!b || mesgul) return; mesgul = true; const y = scrollY, ad = R.ad, BK = 'Bekle, kaydediliyor', bz = setTimeout(() => { soyle(BK); clearTimeout(notZ); }, 600);
-  try { await A[b.dataset.i](b.dataset.v, b); await rolVeri(); } catch (x) { soyle(x.bizden ? x.message : 'Bir sorun oldu. Tekrar dene.', true); if (!x.bizden) console.error(x); }
-  clearTimeout(bz); if (notK.textContent === BK) notK.hidden = true; mesgul = false; if (ad === R.ad && (location.hash === sonHash || !sonHash)) { ciz(b.id); if (b.dataset.i !== 'duzelt') scrollTo(0, y); }
+  const ge = e.target.closest('a.geri'); if (ge && !e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); geriGit(ge.getAttribute('href')); return; }
+  const b = e.target.closest('[data-i]'); if (!b || mesgul || gidiyor) return; mesgul = true; const i = b.dataset.i, id = b.id, y = scrollY, ad = R.ad; let bek = false, hata = null;
+  if (HATA && !(i === 'adet' || (i === 'sec' && b.dataset.k !== HATA.k))) hataSil();
+  try { const is = A[i](b.dataset.v, b); bek = !!is?.then && !SESSIZ.includes(i); if (bek) suruyor(b); await is; await rolVeri(); } catch (x) { hata = x; if (!x.bizden) console.error(x); }
+  mesgul = false; document.body.classList.remove('bekle'); if (bek) koru = performance.now() + 400;
+  const burada = !gidiyor && ad === R.ad && (location.hash === sonHash || !sonHash);
+  if (hata?.k && burada) HATA = { k: hata.k, m: hata.message };
+  if (burada) { const once1 = i === 'isaret' ? satirlar() : null; ciz(id); if (i !== 'duzelt') scrollTo(0, y); if (once1) kaydirSatir(once1, id); }
+  if (HATA && hata && document.getElementById('hy')) { notK.hidden = true; hataGit(); } else if (hata) soyle(hata.bizden ? hata.message : 'Bir sorun oldu. Tekrar dene.', true);
 });
-app.addEventListener('input', e => { const k = e.target.dataset.f; if (!k) return; F[k] = e.target.value; kirli = true; const c = document.getElementById('canli'); if (c && CANLI[R.ad]) c.innerHTML = coz(CANLI[R.ad]()); });
+app.addEventListener('input', e => { const k = e.target.dataset.f; if (!k) return; F[k] = e.target.value; kirli = true; if (HATA?.k === k) hataSil(); const c = document.getElementById('canli'); if (c && CANLI[R.ad]) c.innerHTML = coz(CANLI[R.ad]()); });
 app.addEventListener('submit', async e => { e.preventDefault(); if (mesgul) return; mesgul = true; try { await V.gir(document.getElementById('eposta').value.trim(), document.getElementById('sifre').value); rol = await V.oturum(); if (!rol) dur('Bu hesaba yetki verilmemiş.'); await V.yukle(rol); await rolVeri(); ciz('sayfa'); } catch (x) { soyle(x.bizden ? x.message : 'Girilemedi.', true); } mesgul = false; });
 addEventListener('hashchange', git); genis.addEventListener('change', () => { const y = scrollY; ciz(); scrollTo(0, y); });
 // Başka cihazdaki değişiklikler: ekrana dönünce ve dakikada bir. Yazı yazılırken yenilenmez.

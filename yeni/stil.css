@@ -176,3 +176,10 @@ html{scroll-padding-bottom:120px}
 .masa .icerik>main:not(.ms){zoom:.78;margin:0;padding-inline:36px;max-width:1080px}.masa .icerik>main:not(.ms):has(>.cift,>.iki,>.grup){max-width:1500px}.masa .not{left:calc(50% + 125px)}
 @media(max-width:1279px){.masa #app{grid-template-columns:226px minmax(0,1fr)}.ms{padding-inline:18px}.tb{font-size:14px}.tb th{font-size:13px}.tb th,.tb td{padding-inline:5px}.tb :not(.sol)+.sol{padding-inline-start:14px}}
 .olcu>div{min-width:min-content}.tb td.sol{max-width:300px;overflow:hidden;text-overflow:ellipsis}.iz2 .tb td.sol{max-width:158px}.iz3 .tb td.sol:first-child{max-width:136px}
+
+/* Eksik alan uyarısı sorunun altında; alttaki bildirim yapışık Kaydet düğmesini örtmez */
+.hy{flex:1 0 100%;margin:10px 0 0;color:var(--kirmizi);font-weight:600;line-height:1.3}.satir3+.hy,.satir2+.hy{margin:6px 0 10px}.sat:has(>.hy){flex-wrap:wrap}.alanlar:has(.hy){align-items:start}
+input[aria-invalid]{border-color:var(--kirmizi)}fieldset:has(>.hy) .sec button:not(.on){box-shadow:inset 0 0 0 2px var(--kirmizi)}
+body:has(.kaydet.yapis) .not{bottom:calc(102px + env(safe-area-inset-bottom,0px))}
+/* Kayıt sürerken basılan düğme yazısını değiştirir, diğerleri solar */
+.bekle #app [data-i]:not(.suruyor){opacity:.45;transition:opacity .15s .1s}.suruyor{white-space:nowrap;overflow:hidden}
