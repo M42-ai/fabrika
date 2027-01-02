@@ -1,6 +1,6 @@
 // Panelin sayfası telefonda saklanır, internet yokken de açılır. Kayıtlar (Supabase) buradan geçmez.
 // SURUM ve DOSYALAR yayinla.py tarafından yazılır.
-const SURUM = '6a817956', DOSYALAR = ["./", "stil.css?s=6a817956", "cekirdek.js?s=6a817956", "veri.js?s=6a817956", "ekran.js?s=6a817956", "baglanti.js?s=6a817956", "supabase.js", "manifest.webmanifest", "ikon-192.png", "ikon-512.png"], AD = 'panel-' + SURUM, YAZI = 'panel-yazi';
+const SURUM = '11aee02d', DOSYALAR = ["./", "stil.css?s=11aee02d", "cekirdek.js?s=11aee02d", "veri.js?s=11aee02d", "ekran.js?s=11aee02d", "baglanti.js?s=11aee02d", "supabase.js", "manifest.webmanifest", "ikon-192.png", "ikon-512.png"], AD = 'panel-' + SURUM, YAZI = 'panel-yazi';
 const yukle = () => caches.open(AD).then(c => c.addAll(DOSYALAR.map(u => new Request(u, { cache: 'reload' }))));
 // Aynı adresteki eski panel bütün saklananları silebilir; silindiyse sonraki açılışta yeniden doldurulur
 const doldur = () => caches.open(AD).then(c => c.match('./')).then(x => x || yukle()).catch(() => {});
