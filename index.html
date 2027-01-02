@@ -176,9 +176,10 @@ html[data-layout=narrow] .tr .c{font-size:calc(30px * var(--s))}html[data-layout
 </head>
 <body>
 <div id="app"><div class="boot">Yükleniyor…</div></div>
+<script src="yeni/supabase.js"></script>
 <script type="module">
-import { html, render, useState, useEffect } from 'https://cdn.jsdelivr.net/npm/htm@3.1.1/preact/standalone.module.js';
-import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/+esm';
+import { html, render, useState, useEffect } from './htm-preact.js';
+const { createClient } = window.supabase; // yeni/supabase.js ve htm-preact.js (htm 3.1.1) yerel kopya; dış siteden kod çalıştırılmaz
 // ---------- Supabase bağlantısı (proje kurulunca doldurulur) ----------
 const SUPABASE_URL = 'https://grddpazhhsxlawephlqp.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_Uk8IpkVHiix65SLkvAIBMg_JUQXRJH1';
