@@ -189,3 +189,10 @@ body:has(.giris) .not{--kay:-12px}
 @media(prefers-reduced-motion:reduce){.not{--kay:0px!important}}
 .not[hidden]{opacity:0;translate:0 var(--kay);transition-duration:.15s}
 @starting-style{.not:not([hidden]){opacity:0;translate:0 var(--kay)}}
+
+/* Geçmiş güne yazarken gün çubuğu koyulaşır */
+.gun.baska{background:var(--ink);color:#fff}.gun.baska .btn.ac{box-shadow:none}.bugune{display:block;margin:4px auto 0;min-height:44px;padding:4px 14px;border-radius:12px;background:#ffffff24;color:#fff;font-size:.82em;font-weight:600}
+.link.duz{background:none;padding:0 8px 0 0;min-height:44px;font-size:20px;text-decoration:underline;text-underline-offset:4px;text-align:start}.tb .link.duz{min-height:28px;font-size:14px}
+.sat.sor{flex-wrap:wrap}.sat.sor .btns{flex:1 1 100%}.sat.sor .btn{flex:1 1 0}
+.cevrim{margin:0;padding:calc(12px + env(safe-area-inset-top,0px)) 20px 12px;background:var(--ink);color:#fff;font-weight:600;text-align:center}.masa .cevrim{font-size:15px;padding-block:8px}
+.mbl{align-items:center}td .mbl{justify-content:flex-end}

@@ -139,7 +139,7 @@
       if (!d.disaridan && o[d.gun]) { o[d.gun].doner++; o[d.gun].donerKg += donerKg(d); }
       const x = d.durum === 'teslim' && o[d.teslimGun]; if (x) { const t = donerTutar(S, d); x.teslim++; x.teslimKg += donerKg(d); if (t == null) x.eksikFiyat = true; else x.satis += t; }
     });
-    hepsi(S.hareket).forEach(h => { if (h.tip === 'odeme' && o[h.gun]) o[h.gun].tahsilat += h.tutar; });
+    hepsi(S.hareket).forEach(h => { if (h.tip === 'odeme' && o[h.gun]) o[h.gun].tahsilat += h.tutar; if (h.tip === 'iade' && o[h.gun]) o[h.gun].satis -= h.tutar; });
     return Object.values(o).map(x => { ['mal', 'et', 'donerKg', 'teslimKg', 'satis', 'tahsilat'].forEach(k => { x[k] = r2(x[k]); }); return x; });
   }
   // Müşteri tablosu: borç, son 30 gün, kilo kârı
@@ -147,7 +147,7 @@
     const ml = {}; maliyet(S, bugun).musteri.forEach(x => { ml[x.kod] = x; }); const son = g => g <= bugun && gunFark(g, bugun) < 30;
     return hepsi(S.musteri).sort((p, q) => kodSira(p.id, q.id)).map(m => {
       const x = hesap(S, m.id), mal = x.satirlar.filter(s => s.tip === 'mal' && son(s.gun)), y = ml[m.id] || {};
-      return { kod: m.id, m, borc: x.borc, sonOdeme: x.sonOdeme, eksikFiyat: x.eksikFiyat, fiyat: fiyatAt(m, bugun), maliyet: y.maliyet ?? null, kar: y.kar ?? null, adet30: mal.length, kg30: r2(topla(mal, s => s.kg)), tutar30: r2(topla(mal, s => s.tutar)), odenen30: r2(-topla(x.satirlar.filter(s => s.tip === 'odeme' && son(s.gun)), s => s.tutar)) };
+      return { kod: m.id, m, borc: x.borc, sonOdeme: x.sonOdeme, eksikFiyat: x.eksikFiyat, fiyat: fiyatAt(m, bugun), maliyet: y.maliyet ?? null, kar: y.kar ?? null, adet30: mal.length, kg30: r2(topla(mal, s => s.kg)), tutar30: r2(topla(x.satirlar.filter(s => (s.tip === 'mal' || s.tip === 'iade') && son(s.gun)), s => s.tutar)), odenen30: r2(-topla(x.satirlar.filter(s => s.tip === 'odeme' && son(s.gun)), s => s.tutar)) };
     });
   }
   // Bir ayın işçi toplamları. Birlikte yapılan iş eşit bölünür.
@@ -159,9 +159,10 @@
   const kodSira = (a, b) => kodNo(a) - kodNo(b);
   // Teslim edilen dönerin tutarı: ALAN müşterinin teslim günündeki fiyatı × tartılan kilo
   const donerTutar = (S, d, gun) => { const f = d.fiyat != null ? d.fiyat : fiyatAt((S.musteri || {})[d.hedef], d.teslimGun || gun); return f == null ? null : r2(donerKg(d) * f); };
+  const dusen = tip => tip === 'odeme' || tip === 'iade'; // borcu azaltanlar; iade ve indirim tahsilat sayılmaz
   function hesap(S, kod) {
     const l = hepsi(S.doner).filter(d => d.durum === 'teslim' && d.hedef === kod).map(d => ({ id: d.id, tip: 'mal', gun: d.teslimGun, kg: donerKg(d), kimden: d.kod !== kod ? d.kod : null, tutar: donerTutar(S, d) }))
-      .concat(hepsi(S.hareket).filter(h => h.kod === kod).map(h => ({ ...h, tutar: h.tip === 'odeme' ? -h.tutar : h.tutar })));
+      .concat(hepsi(S.hareket).filter(h => h.kod === kod).map(h => ({ ...h, tutar: dusen(h.tip) ? -h.tutar : h.tutar })));
     l.sort((a, b) => (a.gun < b.gun ? 1 : a.gun > b.gun ? -1 : 0));
     return { satirlar: l, borc: r2(topla(l, x => x.tutar)), eksikFiyat: l.some(x => x.tutar == null), sonOdeme: (l.find(x => x.tip === 'odeme') || {}).gun || null };
   }
@@ -175,12 +176,13 @@
     return Object.values(by).sort((a, b) => kodSira(a.hedef, b.hedef));
   }
   function soforVeri(S, bugun) {
-    const v = {}; hepsi(S.doner).filter(d => d.durum === 'teslim' && d.teslimGun === bugun).forEach(d => { const x = v[d.hedef] = v[d.hedef] || { hedef: d.hedef, adet: 0, kg: 0, para: 0 }; x.adet++; x.kg = r2(x.kg + donerKg(d)); });
-    hepsi(S.hareket).filter(h => h.tip === 'odeme' && h.kaynak === 'sofor' && h.gun === bugun).forEach(h => { if (v[h.kod]) v[h.kod].para = r2(v[h.kod].para + h.tutar); });
-    return { geriAl: true, liste: soforListe(S, bugun), verilen: Object.values(v).sort((a, b) => kodSira(a.hedef, b.hedef)), kodlar: hepsi(S.musteri).filter(m => m.aktif !== false && m.id[0] === 'B').map(m => m.id).sort(kodSira) };
+    // Her teslimat ayrı durur (teslimId); böylece yalnız yanlış olan geri alınır. Teslimata bağlı olmayan para ayrı listededir.
+    const v = {}, paralar = []; hepsi(S.doner).filter(d => d.durum === 'teslim' && d.teslimGun === bugun).forEach(d => { const k = d.hedef + '|' + (d.teslimId || ''), x = v[k] = v[k] || { hedef: d.hedef, teslim: d.teslimId || null, adet: 0, kg: 0, para: 0 }; x.adet++; x.kg = r2(x.kg + donerKg(d)); });
+    hepsi(S.hareket).filter(h => h.tip === 'odeme' && h.kaynak === 'sofor' && h.gun === bugun).forEach(h => { const x = h.teslimId && v[h.kod + '|' + h.teslimId]; if (x) x.para = r2(x.para + h.tutar); else paralar.push({ id: h.id, kod: h.kod, tutar: h.tutar }); });
+    return { geriAl: true, paraAl: true, paralar, liste: soforListe(S, bugun), verilen: Object.values(v).sort((a, b) => kodSira(a.hedef, b.hedef)), kodlar: hepsi(S.musteri).filter(m => m.aktif !== false && m.id[0] === 'B').map(m => m.id).sort(kodSira) };
   }
   // Depocunun gördüğü: sadece kod, kilo, yapıldı mı
-  const depocuListe = (S, bugun) => hepsi(S.siparis).filter(s => s.gun === bugun || (s.gun < bugun && s.durum !== 'yapildi') || (s.durum === 'yapildi' && s.yapildiGun === bugun))
+  const depocuListe = (S, bugun) => hepsi(S.siparis).filter(s => s.gun === bugun || (s.gun < bugun && s.durum !== 'yapildi') || (s.durum === 'yapildi' && (s.yapildiGun === bugun || s.isaretGun === bugun)))
     .map(s => ({ id: s.id, kod: s.kod, kg: s.kg, gun: s.gun, yapildi: s.durum === 'yapildi' })).sort((a, b) => a.yapildi - b.yapildi || (a.gun < b.gun ? -1 : a.gun > b.gun ? 1 : 0) || kodSira(a.kod, b.kod) || a.kg - b.kg);
   const ustaListe = (S, gun, usta) => hepsi(S.siparis).filter(s => s.gun === gun && (usta === '*' || (s.usta || '') === usta)).sort((a, b) => kodSira(a.kod, b.kod) || (a.sira || 0) - (b.sira || 0))
     .map(s => ({ ...s, ...(oranTamam(s.oran) ? pay(s.kg, s.oran) : { gogus: null, but: null, deri: null }) }));
@@ -278,7 +280,10 @@
     return d.filter(x => (g[x.gun] = g[x.gun] || new Set(izGun(S, x.gun).mal.map(y => y.id))).has(id)).filter(x => (m.tur === 'deri' ? x.oran.deri > 0 : true)).sort(eskiOnce);
   }
 
-  function uyarilar(S, bugun) {
+  // Bu müşterinin son 60 günde istediği en küçük ve en büyük döner
+  function alisikKg(S, kod, bugun) { const l = hepsi(S.siparis).filter(s => s.kod === kod && Math.abs(gunFark(s.gun, bugun)) <= 60).map(s => s.kg).concat(hepsi(S.doner).filter(d => d.kod === kod && gunFark(d.gun, bugun) <= 60).map(d => d.hedefKg)); return l.length ? { enAz: Math.min(...l), enCok: Math.max(...l) } : null; }
+  // saat verilirse akşam uyarıları da çıkar (18'den sonra)
+  function uyarilar(S, bugun, saat = 0) {
     const l = [], a = ayarAt(S, bugun), son7 = g => g <= bugun && gunFark(g, bugun) < 7, gor = id => !(S.goruldu || {})[id];
     hepsi(S.parti).forEach(p => { if (p.prim != null) return; const h = partiHesap(S, p); if (h.oneri > 0) l.push({ id: 'prim-' + p.id, tip: 'prim', p, h }); });
     dolap(S, bugun).filter(d => yasRenk(d, bugun, a) === 'r').forEach(d => l.push({ id: 'eski-' + d.id, tip: 'eski', d, gun: gunFark(d.gun, bugun) }));
@@ -290,8 +295,14 @@
     const h = hamStok(S, bugun); Object.keys(h).forEach(k => { if (h[k] < -.5) l.push({ id: 'ham-' + k, tip: 'ham', tur: k, kg: -h[k] }); });
     const c = cigStok(S, bugun); ['gogus', 'but'].forEach(k => { if (c[k] < -.5) l.push({ id: 'cig-' + k, tip: 'cig', et: k, kg: -c[k] }); });
     const ge = hepsi(S.siparis).filter(s => s.gun < bugun && s.durum !== 'yapildi'); if (ge.length) l.push({ id: 'gec', tip: 'gec', siparis: ge });
+    // Gün sonu: döner yapılan ya da et soslanan en son gün; bugün ancak akşam sorulur
+    const uretim = g => hepsi(S.doner).some(d => d.gun === g && !d.disaridan) || hepsi(S.marine).some(m => m.gun === g), ug = [0, 1, 2, 3].filter(n => n || saat >= 18).map(n => gunEkle(bugun, -n)).find(uretim);
+    if (ug && !(S.terazi || {})[ug] && gor('gunsonu-' + ug)) l.push({ id: 'gunsonu-' + ug, tip: 'gunsonu', gun: ug });
+    // Geçen hafta aynı gün çalışılmışken bugün akşama kadar hiçbir şey yazılmadıysa
+    const kayitVar = g => ['mal', 'parti', 'marine', 'siparis', 'hareket'].some(t => hepsi(S[t]).some(k => k.gun === g)) || hepsi(S.doner).some(d => d.teslimGun === g || d.gun === g);
+    if (saat >= 18 && gor('kayitsiz-' + bugun) && !kayitVar(bugun) && kayitVar(gunEkle(bugun, -7))) l.push({ id: 'kayitsiz-' + bugun, tip: 'kayitsiz', gun: bugun });
     for (let n = 1; n <= 7; n++) { const k = kasa(S, gunEkle(bugun, -n)); if (k.beklenen > 0 && k.alinan == null) l.push({ id: 'kasa-' + k.gun, tip: 'kasa', k }); }
     return l;
   }
-  return { TABLOLAR, TUR, ET, AYAR, r1, r2, topla, hepsi, isoOf, gunEkle, gunFark, sayiOku, ayarAt, fiyatAt, fiyatYaz, standart, alisFiyat, etMaliyet, partiHesap, hamStok, cigStok, marineHesap, pay, oranTamam, gunSonu, donerKg, sokta, yasRenk, stokDurum, stokTablo, gunler, musteriOzet, isciOzet, dolap, soktakiler, kodSira, donerTutar, hesap, alacak, soforListe, soforVeri, depocuListe, ustaListe, maliyet, sayimFark, dolapAdet, uyarilar, gereken, beklenenSiparis, borcYas, geciken, kasa, turFirma, partiFirma, firmaOzet, partiNo, donerParti, izGun, malIz };
+  return { TABLOLAR, TUR, ET, AYAR, r1, r2, topla, hepsi, isoOf, gunEkle, gunFark, sayiOku, ayarAt, fiyatAt, fiyatYaz, standart, alisFiyat, etMaliyet, partiHesap, hamStok, cigStok, marineHesap, pay, oranTamam, gunSonu, donerKg, sokta, yasRenk, stokDurum, stokTablo, gunler, musteriOzet, isciOzet, dolap, soktakiler, kodSira, donerTutar, hesap, alacak, soforListe, soforVeri, depocuListe, ustaListe, maliyet, sayimFark, dolapAdet, uyarilar, alisikKg, dusen, gereken, beklenenSiparis, borcYas, geciken, kasa, turFirma, partiFirma, firmaOzet, partiNo, donerParti, izGun, malIz };
 });
